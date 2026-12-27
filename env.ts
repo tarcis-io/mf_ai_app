@@ -94,11 +94,11 @@ const PRODUCTION_REQUIRED: EnvCheck[] = [
       `requests with "UntrustedHost" at sign-in.`,
   },
   {
-    name: "MF_SERVICE_URL",
+    name: "MF_AI_SERVICE_URL",
     validate: isNonEmpty,
     describe: () =>
-      `MF_SERVICE_URL is required in production but missing or empty. Set it to ` +
-      `the base URL of mf_service (e.g. https://mf-service-xxxxx.a.run.app); ` +
+      `MF_AI_SERVICE_URL is required in production but missing or empty. Set it to ` +
+      `the base URL of mf_ai_service (e.g. https://mf-service-xxxxx.a.run.app); ` +
       `the app calls it server-side for batch data.`,
   },
 ];

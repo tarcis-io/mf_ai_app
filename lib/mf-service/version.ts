@@ -1,5 +1,5 @@
 /**
- * The mf_service identity endpoint (`GET /version`), shown on the About page.
+ * The mf_ai_service identity endpoint (`GET /version`), shown on the About page.
  * Not per-user — it sends no `X-User-Id`.
  */
 
@@ -7,7 +7,7 @@ import { mfFetch, ACCEPT_JSON } from "./client";
 import { type ServiceInfo } from "./types";
 
 /**
- * Fetch mf_service's identity/versions via `GET /version`. Not per-user (no
+ * Fetch mf_ai_service's identity/versions via `GET /version`. Not per-user (no
  * `X-User-Id`). Throws if the body lacks the `version`/`engine_version` strings.
  */
 export async function getServiceInfo(): Promise<ServiceInfo> {
@@ -17,7 +17,7 @@ export async function getServiceInfo(): Promise<ServiceInfo> {
 
   if (!response.ok) {
     throw new Error(
-      `mf_service GET /version failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service GET /version failed: ${response.status} ${response.statusText}`,
     );
   }
 
@@ -31,7 +31,7 @@ export async function getServiceInfo(): Promise<ServiceInfo> {
     typeof (body as Record<string, unknown>).engine_version !== "string"
   ) {
     throw new Error(
-      "mf_service GET /version returned an unexpected body (missing version/engine_version)",
+      "mf_ai_service GET /version returned an unexpected body (missing version/engine_version)",
     );
   }
 

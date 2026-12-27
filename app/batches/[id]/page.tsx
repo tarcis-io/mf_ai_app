@@ -68,7 +68,7 @@ function abundanceFieldName(name: string): string {
  * list). The page title is the batch's own name — so it reads "My First Batch",
  * not a second "Batch" beside the card heading.
  *
- * A missing session or a `404` (batch absent, or owned by another user — mf_service
+ * A missing session or a `404` (batch absent, or owned by another user — mf_ai_service
  * scopes by `(user_id, id)`) becomes `notFound()`. Any other failure throws to the
  * error boundary, so a transient backend hiccup isn't mislabelled as "not found".
  */
@@ -222,7 +222,7 @@ function BatchCard({
         <InfoRow label="Status">
           <StatusBadge status={batch.status} />
         </InfoRow>
-        {/* Surface mf_service's failure reason, but only for an errored batch
+        {/* Surface mf_ai_service's failure reason, but only for an errored batch
             with a message (error_message is set only when status is "error";
             guard both so a stray value on another status never shows). */}
         {batch.status === "error" && batch.error_message ? (

@@ -1,8 +1,8 @@
 /**
- * The batch file endpoints of mf_service (`/batches/{id}/files…`): list the
+ * The batch file endpoints of mf_ai_service (`/batches/{id}/files…`): list the
  * stored files, stream one or the zip back to the browser, and read the results
  * workbook's bytes. The downloads return the raw {@link Response} for a Route
- * Handler to forward (the browser can't call mf_service directly — the
+ * Handler to forward (the browser can't call mf_ai_service directly — the
  * `X-User-Id` + prod OIDC auth are server-only).
  */
 
@@ -21,7 +21,7 @@ function isBatchFile(value: unknown): value is BatchFile {
 }
 
 /**
- * List the stored files of a batch via `GET {MF_SERVICE_URL}/batches/{id}/files`.
+ * List the stored files of a batch via `GET {MF_AI_SERVICE_URL}/batches/{id}/files`.
  * Fewer than five while the batch is still uploading or if it errored. Throws
  * {@link BatchNotFoundError} on `404`, and if the body isn't a JSON array of file
  * objects.
@@ -40,21 +40,21 @@ export async function listBatchFiles(
   }
   if (!response.ok) {
     throw new Error(
-      `mf_service GET /batches/${id}/files failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service GET /batches/${id}/files failed: ${response.status} ${response.statusText}`,
     );
   }
 
   const body: unknown = await response.json();
   if (!Array.isArray(body) || !body.every(isBatchFile)) {
     throw new Error(
-      `mf_service GET /batches/${id}/files returned an unexpected body (not a file array)`,
+      `mf_ai_service GET /batches/${id}/files returned an unexpected body (not a file array)`,
     );
   }
   return body;
 }
 
 /**
- * Fetch a batch download from mf_service and return the raw {@link Response} for
+ * Fetch a batch download from mf_ai_service and return the raw {@link Response} for
  * a Route Handler to stream back to the browser. Shared by {@link fetchBatchFile}
  * and {@link fetchBatchArchive}.
  *
@@ -66,7 +66,7 @@ async function fetchBatchDownload(
   userId: string,
   path: string,
 ): Promise<Response> {
-  // No `Accept` (the browser's own Accept isn't forwarded; mf_service sets the
+  // No `Accept` (the browser's own Accept isn't forwarded; mf_ai_service sets the
   // media type) and `timeout: false` — a large file/zip can exceed the request
   // timeout and aborting mid-stream would truncate the download.
   return mfFetch(path, { userId, timeout: false });
@@ -128,7 +128,7 @@ export async function fetchResultsWorkbook(
   }
   if (!response.ok) {
     throw new Error(
-      `mf_service GET /batches/${id}/files/${RESULTS_FILENAME} failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service GET /batches/${id}/files/${RESULTS_FILENAME} failed: ${response.status} ${response.statusText}`,
     );
   }
 

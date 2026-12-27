@@ -1,11 +1,11 @@
 # mf_app
 
-**MassFlow AI** — metabolomics batch processing, made simple.
+**MassFlow AI App** — metabolomics batch processing, made simple.
 
-`mf_app` is the browser-facing layer. It talks over HTTP to
-[mf_service](https://github.com/tarcis-io/mf_service) (`mf_service`), a thin
-FastAPI boundary over [mf_engine](https://github.com/tarcis-io/mf_engine)
-(`mf_engine`), the core processing engine.
+`mf_ai_app` is the browser-facing layer. It talks over HTTP to
+[mf_ai_service](https://github.com/tarcis-io/mf_ai_service) (`mf_ai_service`), a thin
+FastAPI boundary over [mf_ai_engine](https://github.com/tarcis-io/mf_ai_engine)
+(`mf_ai_engine`), the core processing engine.
 
 ## Install
 
@@ -72,7 +72,7 @@ committed.
 (see [Local dev without Google](#local-dev-without-google) below). The app
 **fails fast at startup** if a required variable is missing (see `env.ts`).
 Production adds a few more required variables (`AUTH_URL`, `AUTH_TRUST_HOST`,
-`MF_SERVICE_URL`); [`DEPLOYMENT.md`](./DEPLOYMENT.md) is the source of truth for
+`MF_AI_SERVICE_URL`); [`DEPLOYMENT.md`](./DEPLOYMENT.md) is the source of truth for
 the full contract.
 
 ### Local dev without Google
@@ -88,11 +88,11 @@ AUTH_DEV_LOGIN=true
 The login page then shows a **"Continue as dev user"** button that signs you in
 as a fake user (no Google, no `AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` needed). This
 is **ignored when `NODE_ENV=production`** (as the Docker image sets), so it can
-never weaken the deployed app. `mf_service` is independent: if `MF_SERVICE_URL`
+never weaken the deployed app. `mf_ai_service` is independent: if `MF_AI_SERVICE_URL`
 is unset the Batches card just shows its error state and everything else works.
 
 If you'd rather verify pages without a browser session at all, the test suite
-([Development](#development)) renders every page with auth and `mf_service`
+([Development](#development)) renders every page with auth and `mf_ai_service`
 stubbed — no services or secrets required.
 
 ## Run
@@ -125,9 +125,9 @@ for the browser's direct-to-storage uploads (see [Backend](#backend)). The
 canonical policy and its full directive-by-directive rationale live next to the
 code in **`lib/content-security-policy.ts`**.
 
-**Service-to-service calls.** In production, every request to `mf_service` also
+**Service-to-service calls.** In production, every request to `mf_ai_service` also
 carries a Google-signed OIDC ID token (separate from the per-user `X-User-Id`)
-so `mf_service` can run privately; it's skipped outside production, so local dev
+so `mf_ai_service` can run privately; it's skipped outside production, so local dev
 needs no Google credentials. Full flow and the `roles/run.invoker` grant:
 `lib/mf-service/auth-token.ts` and
 [`DEPLOYMENT.md`](./DEPLOYMENT.md#service-to-service-authentication).
@@ -151,8 +151,8 @@ common shell via the `LoggedInTemplate` component — see [Layout](#layout)
 below.
 
 The batch detail page's Files card also links to two **download proxy** Route
-Handlers that stream a file (or a zip of all files) from `mf_service` back to the
-browser — the browser can't call `mf_service` directly, since the `X-User-Id` and
+Handlers that stream a file (or a zip of all files) from `mf_ai_service` back to the
+browser — the browser can't call `mf_ai_service` directly, since the `X-User-Id` and
 production OIDC token are server-only (see [Backend](#backend)):
 
 | Route                                | Description                            | Access        |
@@ -221,28 +221,28 @@ session and composes `AppShell`, the client component holding the shared chrome
 
 ## Backend
 
-| Repository                                            | Role                                                     |
-| ----------------------------------------------------- | -------------------------------------------------------- |
-| [mf_service](https://github.com/tarcis-io/mf_service) | HTTP API `mf_app` talks to (FastAPI).                    |
-| [mf_engine](https://github.com/tarcis-io/mf_engine)   | Core processing engine, used internally by `mf_service`. |
+| Repository                                                  | Role                                                        |
+| ----------------------------------------------------------- | ----------------------------------------------------------- |
+| [mf_ai_service](https://github.com/tarcis-io/mf_ai_service) | HTTP API `mf_ai_app` talks to (FastAPI).                    |
+| [mf_ai_engine](https://github.com/tarcis-io/mf_ai_engine)   | Core processing engine, used internally by `mf_ai_service`. |
 
 User authentication is handled in `mf_app` itself (see
-[Authentication](#authentication)). `mf_app` reaches `mf_service` server-side
+[Authentication](#authentication)). `mf_app` reaches `mf_ai_service` server-side
 through a small client in `lib/mf-service`, pointed at the base URL in the
-`MF_SERVICE_URL` environment variable. Each call identifies the end user with an
+`MF_AI_SERVICE_URL` environment variable. Each call identifies the end user with an
 `X-User-Id` request header carrying the Google account id (the OAuth `sub`,
-surfaced as `session.user.id`; see `auth.ts`), which `mf_service` uses to scope
+surfaced as `session.user.id`; see `auth.ts`), which `mf_ai_service` uses to scope
 every batch to its owner. In production each call additionally carries a
-Google-signed ID token so `mf_service` can run privately (see
+Google-signed ID token so `mf_ai_service` can run privately (see
 [Security](#security)). The full batch surface is wired up: the home page's
 **Batches** card shows the total plus a per-status breakdown, and the
 **/batches** page lists the signed-in user's batches (filterable by name and
-status) and lets them create a batch, rename, and delete. `mf_service` has no
+status) and lets them create a batch, rename, and delete. `mf_ai_service` has no
 counts endpoint, so the totals are derived from the list server-side. The
 **About** page is a second consumer: it reads `GET /version` to display the
-running `mf_service` and `mf_engine` versions.
+running `mf_ai_service` and `mf_engine` versions.
 
-`MF_SERVICE_URL` is required in production (the app fails fast without it) and
+`MF_AI_SERVICE_URL` is required in production (the app fails fast without it) and
 optional locally — if it's unset, the batch views and the About version card
 show an error/unavailable state and the rest of the app works.
 
@@ -258,5 +258,5 @@ the full step-by-step and the required bucket CORS.
 `name` — `statistic` (how replicates combine, default `mean`), `measure` (the
 per-sample metric, default `area`), and `fields` (the `metadata.csv` column(s)
 to group abundances by; omitted lets the engine choose). `createBatch` forwards
-whichever the caller sets and omits the rest, so mf_service's defaults apply
+whichever the caller sets and omits the rest, so mf_ai_service's defaults apply
 otherwise.

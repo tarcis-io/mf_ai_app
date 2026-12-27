@@ -12,7 +12,7 @@ import { loadUserBatches } from "@/lib/batches/user-batches";
  * Home-page card summarising the user's batches: the total, a per-status
  * breakdown (all five states, including zeros), and a link to the full page.
  *
- * A Server Component fetching via `loadUserBatches`. `mf_service` has no counts
+ * A Server Component fetching via `loadUserBatches`. `mf_ai_service` has no counts
  * endpoint, so totals are derived from the batch list. On failure it renders its
  * own error state (not throwing to `app/error.tsx`), so a backend hiccup degrades
  * just this card. Fetches per-user, uncached data, so the page wraps it in

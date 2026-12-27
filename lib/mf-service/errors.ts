@@ -1,5 +1,5 @@
 /**
- * Typed errors the mf_service client throws for the status codes callers branch
+ * Typed errors the mf_ai_service client throws for the status codes callers branch
  * on, so they don't string-match messages. Kept in their own leaf module (no
  * imports) so every other part of the client can depend on them without cycles.
  */

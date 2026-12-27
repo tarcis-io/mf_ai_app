@@ -96,7 +96,7 @@ describe("BatchesListCard", () => {
     // The card renders the shared error body for any failed load. The specific
     // failure branches (service throws, missing session) are covered once in
     // `lib/user-batches.test.ts`; here we only assert the card's own rendering.
-    listBatches.mockRejectedValue(new Error("mf_service GET /batches failed: 500"));
+    listBatches.mockRejectedValue(new Error("mf_ai_service GET /batches failed: 500"));
 
     await renderCard();
 

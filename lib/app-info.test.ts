@@ -43,7 +43,7 @@ describe("app-info", () => {
     expect(Object.keys(REPOSITORY_URLS).sort()).toEqual([
       "mf_app",
       "mf_engine",
-      "mf_service",
+      "mf_ai_service",
     ]);
     for (const url of Object.values(REPOSITORY_URLS)) {
       expect(url).toMatch(/^https:\/\/github\.com\/tarcis-io\//);

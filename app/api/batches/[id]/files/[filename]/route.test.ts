@@ -74,7 +74,7 @@ describe("GET /api/batches/[id]/files/[filename]", () => {
     expect(await res.text()).toBe("file-bytes");
   });
 
-  it("404s when mf_service reports the file missing", async () => {
+  it("404s when mf_ai_service reports the file missing", async () => {
     fetchBatchFile.mockResolvedValue(new Response("", { status: 404 }));
 
     const res = await GET(req, ctx());

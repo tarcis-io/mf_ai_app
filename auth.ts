@@ -45,7 +45,7 @@ export const authorized: AuthorizedCallback = ({ auth, request }) => {
 
 /**
  * Copy `token.sub` onto `session.user.id` (typed via `types/next-auth.d.ts`),
- * the id sent to mf_service as `X-User-Id`. The `jwt` callback below sets `sub`
+ * the id sent to mf_ai_service as `X-User-Id`. The `jwt` callback below sets `sub`
  * to a stable value (see there); this just surfaces it. Guarded against a
  * missing `sub`. Exported for tests.
  */
@@ -60,7 +60,7 @@ type JwtCallback = NonNullable<NonNullable<NextAuthConfig["callbacks"]>["jwt"]>;
 
 /**
  * Pin a STABLE id onto `token.sub` at sign-in — it becomes `session.user.id` and
- * mf_service's `X-User-Id`, which scopes each user's batches, so it must be the
+ * mf_ai_service's `X-User-Id`, which scopes each user's batches, so it must be the
  * same every login or those batches "disappear" under a new id.
  *
  * Use `account.providerAccountId` (Google's `sub`), NOT `user.id`: with no DB

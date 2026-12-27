@@ -18,7 +18,7 @@
  * It is SERVER-ONLY: it uses `node:zlib` and is called from a Server Component
  * (the batch detail page), never shipped to the browser. It's a *display*
  * reader — every cell comes back as a string and it does something reasonable on
- * odd input rather than throwing, because the file comes from mf_service, not
+ * odd input rather than throwing, because the file comes from mf_ai_service, not
  * from user input to validate. It throws only when the bytes aren't a usable
  * ZIP/workbook at all, so the caller can show its error state.
  */

@@ -97,7 +97,7 @@ async function requireUserId(): Promise<
  * the caller can early-return it. Shared by create and rename, keeping both the
  * empty and the too-long checks in one place and worded identically. The input
  * is trimmed here, so callers pass the raw value. The length cap is a fail-fast
- * guard (the dialog inputs also set `maxLength`); mf_service stays the authority
+ * guard (the dialog inputs also set `maxLength`); mf_ai_service stays the authority
  * on what it accepts.
  */
 function validateName(
@@ -138,7 +138,7 @@ function readName(formData: FormData): string {
  * Step 1 of the "New batch" flow, behind the dialog. Colocated with the Batches
  * page (not `app/actions.ts`, which is auth) so batch concerns stay together.
  *
- * Runs server-side so `X-User-Id` and the `mf_service` base URL stay off the
+ * Runs server-side so `X-User-Id` and the `mf_ai_service` base URL stay off the
  * browser: it reads the session and calls `createBatch`, which returns the new
  * batch plus the signed Cloud Storage upload URLs. The dialog then uploads the
  * files straight to those URLs and calls {@link completeBatchAction}. This does

@@ -5,7 +5,7 @@ import { handleDownload } from "@/lib/batches/download-proxy";
 /**
  * Download proxy for a batch's files as a single zip (the "Download all" action).
  * Like the single-file route it attaches the server-only auth and streams
- * mf_service's archive back, and it checks the session itself.
+ * mf_ai_service's archive back, and it checks the session itself.
  *
  * Unlike that route, this path has NO file extension, so the `proxy.ts` matcher
  * (which only excludes extensionful paths) still runs on it — an anonymous

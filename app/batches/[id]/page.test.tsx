@@ -321,7 +321,7 @@ describe("BatchDetail page", () => {
 
   it("passes an error result to the Files card if files fail to load (page still renders)", async () => {
     getBatch.mockResolvedValue(makeBatch());
-    listBatchFiles.mockRejectedValue(new Error("mf_service GET .../files failed: 500"));
+    listBatchFiles.mockRejectedValue(new Error("mf_ai_service GET .../files failed: 500"));
 
     await renderPage();
 
@@ -439,7 +439,7 @@ describe("BatchDetail page", () => {
   it("passes an error result to both result cards if the fetch fails (page still renders)", async () => {
     getBatch.mockResolvedValue(makeBatch({ status: "processed" }));
     fetchResultsWorkbook.mockRejectedValue(
-      new Error("mf_service GET .../files/massflowai.xlsx failed: 500"),
+      new Error("mf_ai_service GET .../files/massflowai.xlsx failed: 500"),
     );
 
     await renderPage();
@@ -472,7 +472,7 @@ describe("BatchDetail page", () => {
     await expect(renderPage()).rejects.toBe(hangingPromise);
   });
 
-  it("calls notFound() when mf_service returns 404 (absent/other user's batch)", async () => {
+  it("calls notFound() when mf_ai_service returns 404 (absent/other user's batch)", async () => {
     getBatch.mockRejectedValue(new BatchNotFoundError("missing"));
 
     await expect(renderPage("missing")).rejects.toThrow("NEXT_NOT_FOUND");
@@ -488,7 +488,7 @@ describe("BatchDetail page", () => {
   it("re-throws a non-404 failure (so the error boundary shows, not a 404)", async () => {
     // A transient backend error must NOT be mislabelled as not-found.
     getBatch.mockRejectedValue(
-      new Error("mf_service GET /batches/batch-1 failed: 500"),
+      new Error("mf_ai_service GET /batches/batch-1 failed: 500"),
     );
 
     await expect(renderPage()).rejects.toThrow(/500/);

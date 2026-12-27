@@ -30,7 +30,7 @@ vi.mock("next/image", async () => ({
   default: (await import("@/test/mocks")).ImageMock,
 }));
 
-// The Service/Engine cards fetch mf_service's /version via `getServiceInfo`.
+// The Service/Engine cards fetch mf_ai_service's /version via `getServiceInfo`.
 // Stub it so the test doesn't make a network call (its own behavior is covered
 // in `lib/mf-service.test.ts`). The resolved version rows stream from an async
 // Server Component inside a Suspense boundary, which RTL can't resolve in jsdom
@@ -59,7 +59,7 @@ function value(card: HTMLElement, label: string): HTMLElement {
 beforeEach(() => {
   getServiceInfo.mockReset();
   getServiceInfo.mockResolvedValue({
-    name: "mf_service",
+    name: "mf_ai_service",
     description: "svc",
     version: "9.9.9",
     engine_version: "8.8.8",
@@ -157,14 +157,14 @@ describe("About page", () => {
   });
 
   describe("Service card", () => {
-    it("shows the mf_service name and a clickable repository", () => {
+    it("shows the mf_ai_service name and a clickable repository", () => {
       render(<About />);
 
       const service = card("Service");
-      expect(value(service, "Name")).toHaveTextContent("mf_service");
+      expect(value(service, "Name")).toHaveTextContent("mf_ai_service");
       expect(
-        within(service).getByRole("link", { name: "tarcis-io/mf_service" }),
-      ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_service");
+        within(service).getByRole("link", { name: "tarcis-io/mf_ai_service" }),
+      ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_ai_service");
       // Version label is present; the value streams in behind Suspense.
       expect(within(service).getByText("Version")).toBeInTheDocument();
     });
@@ -192,7 +192,7 @@ describe("About page", () => {
 describe("ServiceCards", () => {
   it("renders the service and engine versions from getServiceInfo", async () => {
     getServiceInfo.mockResolvedValue({
-      name: "mf_service",
+      name: "mf_ai_service",
       description: "svc",
       version: "9.9.9",
       engine_version: "8.8.8",
@@ -207,7 +207,7 @@ describe("ServiceCards", () => {
 
   it("shows 'unavailable' for both versions when getServiceInfo fails", async () => {
     // A backend hiccup must degrade only these two version values, not throw.
-    getServiceInfo.mockRejectedValue(new Error("mf_service down"));
+    getServiceInfo.mockRejectedValue(new Error("mf_ai_service down"));
     // The component logs the failure server-side; silence it in the test.
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -217,7 +217,7 @@ describe("ServiceCards", () => {
     expect(value(card("Engine"), "Version")).toHaveTextContent("unavailable");
     // The cards themselves still render (names + repos), so only the version
     // degrades — the page doesn't fail.
-    expect(value(card("Service"), "Name")).toHaveTextContent("mf_service");
+    expect(value(card("Service"), "Name")).toHaveTextContent("mf_ai_service");
     expect(errorSpy).toHaveBeenCalled();
   });
 

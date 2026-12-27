@@ -1,19 +1,19 @@
 /**
- * The shared request scaffold for every mf_service call: resolve the base URL,
+ * The shared request scaffold for every mf_ai_service call: resolve the base URL,
  * attach the service auth (`authHeaders`) and the per-user `X-User-Id`, send
  * uncached, and cap with a timeout unless opted out. The endpoint groups
  * (`batches`, `files`, `version`) build on `mfFetch` and keep their own
- * status/body handling. Server-only (it reads `MF_SERVICE_URL`).
+ * status/body handling. Server-only (it reads `MF_AI_SERVICE_URL`).
  */
 
 import { authHeaders, REQUEST_TIMEOUT_MS } from "./auth-token";
 
-/** Resolve the configured `mf_service` base URL, or throw if it's unset. */
+/** Resolve the configured `mf_ai_service` base URL, or throw if it's unset. */
 export function baseUrl(): string {
-  const url = process.env.MF_SERVICE_URL;
+  const url = process.env.MF_AI_SERVICE_URL;
   if (!url || url.trim() === "") {
     throw new Error(
-      "MF_SERVICE_URL is not set; cannot reach mf_service. " +
+      "MF_AI_SERVICE_URL is not set; cannot reach mf_ai_service. " +
         "Set it to the service base URL (see .env.example / DEPLOYMENT.md).",
     );
   }
@@ -28,7 +28,7 @@ export const ACCEPT_JSON: Record<string, string> = { Accept: "application/json" 
 interface MfFetchOptions {
   /**
    * Sent as the `X-User-Id` header when set. Omitted for the non-per-user call
-   * (`getServiceInfo`); mf_service returns `422` if a batch endpoint lacks it.
+   * (`getServiceInfo`); mf_ai_service returns `422` if a batch endpoint lacks it.
    */
   userId?: string;
   /** HTTP method. Omitted (so `fetch` defaults to GET) when not set. */
@@ -51,7 +51,7 @@ interface MfFetchOptions {
 }
 
 /**
- * The one place the shared mf_service request scaffold lives: resolve the base
+ * The one place the shared mf_ai_service request scaffold lives: resolve the base
  * URL ({@link baseUrl}), attach the service auth ({@link authHeaders}) and the
  * per-user `X-User-Id`, send uncached (`cache: "no-store"`), and cap with
  * {@link REQUEST_TIMEOUT_MS} unless opted out. Returns the raw {@link Response};

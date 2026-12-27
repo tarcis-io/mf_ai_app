@@ -19,7 +19,7 @@ export default function About() {
   return (
     <LoggedInTemplate title="About">
       {/* Three stacked cards: the app itself, then the two backend components
-          (mf_service and the mf_engine it wraps), each with version + repo. */}
+          (mf_ai_service and the mf_engine it wraps), each with version + repo. */}
       <div className="flex flex-col gap-6">
         {/* The app's own identity + links. Version is from package.json via
             app-info — no runtime fetch. */}
@@ -50,7 +50,7 @@ export default function About() {
           </dl>
         </Card>
 
-        {/* The two backend components. Both versions come from one mf_service
+        {/* The two backend components. Both versions come from one mf_ai_service
             /version fetch (per-request, uncached), so they stream in behind a
             single Suspense boundary to keep the page prerenderable under PPR. */}
         <Suspense fallback={<ServiceCardsFallback />}>
@@ -62,8 +62,8 @@ export default function About() {
 }
 
 /**
- * The mf_service and mf_engine cards, fed by one `GET /version` call (server-side,
- * so `MF_SERVICE_URL` stays off the browser). On failure both versions show
+ * The mf_ai_service and mf_engine cards, fed by one `GET /version` call (server-side,
+ * so `MF_AI_SERVICE_URL` stays off the browser). On failure both versions show
  * "unavailable" rather than throwing, so a backend hiccup degrades just these two
  * cards. Exported for unit testing.
  */
@@ -83,7 +83,7 @@ export async function ServiceCards() {
     // falls through to the null-`info` fallback below.
     unstable_rethrow(error);
     // Log server-side for diagnosability; null `info` drives the fallback below.
-    console.error("About: failed to load mf_service version", error);
+    console.error("About: failed to load mf_ai_service version", error);
   }
 
   const serviceVersion = info ? <Version value={info.version} /> : <Unavailable />;
@@ -98,9 +98,9 @@ export async function ServiceCards() {
       <ComponentCard
         id="about-mf-service"
         title="Service"
-        name="mf_service"
+        name="mf_ai_service"
         version={serviceVersion}
-        repoUrl={REPOSITORY_URLS.mf_service}
+        repoUrl={REPOSITORY_URLS.mf_ai_service}
       />
       <ComponentCard
         id="about-mf-engine"
@@ -126,9 +126,9 @@ function ServiceCardsFallback() {
       <ComponentCard
         id="about-mf-service"
         title="Service"
-        name="mf_service"
+        name="mf_ai_service"
         version={skeleton}
-        repoUrl={REPOSITORY_URLS.mf_service}
+        repoUrl={REPOSITORY_URLS.mf_ai_service}
       />
       <ComponentCard
         id="about-mf-engine"
@@ -141,7 +141,7 @@ function ServiceCardsFallback() {
   );
 }
 
-/** A backend component card (mf_service / mf_engine): name, version, and repository as rows. */
+/** A backend component card (mf_ai_service / mf_engine): name, version, and repository as rows. */
 function ComponentCard({
   id,
   title,

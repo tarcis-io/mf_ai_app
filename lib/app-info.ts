@@ -37,6 +37,6 @@ export const DEVELOPER_EMAIL = "t@rcis.io";
  */
 export const REPOSITORY_URLS = {
   mf_app: "https://github.com/tarcis-io/mf_app",
-  mf_service: "https://github.com/tarcis-io/mf_service",
+  mf_ai_service: "https://github.com/tarcis-io/mf_ai_service",
   mf_engine: "https://github.com/tarcis-io/mf_engine",
 } as const;

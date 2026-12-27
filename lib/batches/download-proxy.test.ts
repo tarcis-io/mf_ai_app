@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { streamDownload } from "@/lib/batches/download-proxy";
 
-// `streamDownload` turns an mf_service download Response into the browser-facing
+// `streamDownload` turns an mf_ai_service download Response into the browser-facing
 // one the Route Handlers return. It's exercised transitively by the file/archive
 // route tests, but those mock the upstream to an already-shaped Response, so the
 // header-allowlist and status-mapping logic here is covered directly instead —

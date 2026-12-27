@@ -1,5 +1,5 @@
 /**
- * The mf_service batch domain: the types and constants its responses and the
+ * The mf_ai_service batch domain: the types and constants its responses and the
  * app's callers share. A leaf module (no imports) — the request layer
  * (`client`), the endpoint groups (`batches`, `files`, `version`), and the app
  * all build on it. The runtime shape-guards live with the endpoint that uses
@@ -7,7 +7,7 @@
  */
 
 /**
- * Batch lifecycle states, from mf_service's `BatchStatus` enum, in lifecycle
+ * Batch lifecycle states, from mf_ai_service's `BatchStatus` enum, in lifecycle
  * order: upload (`creating` → `created`), processing (`processing` →
  * `processed`), then the terminal `error`. UI iterates this, so display order
  * follows the lifecycle.
@@ -23,7 +23,7 @@ export const BATCH_STATUSES = [
 export type BatchStatus = (typeof BATCH_STATUSES)[number];
 
 /**
- * A batch as returned by `GET /batches` (mf_service's `BatchResponse`). Only
+ * A batch as returned by `GET /batches` (mf_ai_service's `BatchResponse`). Only
  * the fields this app uses are typed; `error_message` is set only when
  * `status` is `"error"`.
  */
@@ -45,7 +45,7 @@ export interface BatchSummary {
 /**
  * Maximum length (characters) the UI and Server Actions accept for a batch name.
  * This is a frontend defense-in-depth guard that fails fast with a friendly
- * message instead of a 4xx round-trip — mf_service remains the authority on what
+ * message instead of a 4xx round-trip — mf_ai_service remains the authority on what
  * it stores, so keep this at or below any limit it enforces. Shared so the
  * dialog inputs (`maxLength`) and the actions' validation agree on one number.
  */
@@ -56,7 +56,7 @@ export const MAX_BATCH_NAME_LENGTH = 100;
  * defense-in-depth guard that fails fast with a friendly message before any
  * upload starts — the bytes go browser→Cloud Storage via signed URLs, so this
  * isn't a server limit, just a sanity ceiling the dialog checks pre-submit.
- * mf_service stays the authority on what it ultimately accepts.
+ * mf_ai_service stays the authority on what it ultimately accepts.
  *
  * Binary (IEC): 1 GiB = 1024³ bytes, matching {@link MAX_BATCH_UPLOAD_LABEL} and
  * how `@/lib/format/bytes` renders sizes elsewhere.
@@ -67,7 +67,7 @@ export const MAX_BATCH_UPLOAD_BYTES = 1024 * 1024 * 1024; // 1 GiB
 export const MAX_BATCH_UPLOAD_LABEL = "1 GiB";
 
 /**
- * A stored file of a batch, as returned by `GET /batches/{id}/files` (mf_service's
+ * A stored file of a batch, as returned by `GET /batches/{id}/files` (mf_ai_service's
  * file-listing response). Only the fields the app shows are typed.
  */
 export interface BatchFile {
@@ -79,7 +79,7 @@ export interface BatchFile {
 
 /**
  * The stored filename of a processed batch's results workbook — the `.xlsx`
- * whose FIRST sheet is the annotations table the detail page renders (mf_service
+ * whose FIRST sheet is the annotations table the detail page renders (mf_ai_service
  * produces it once processing completes). A named constant so the fetch and
  * the parser call site can't drift from the stored name.
  */
@@ -91,7 +91,7 @@ export const RESULTS_FILENAME = "massflowai.xlsx";
  * input per entry, and the create flow PUTs each file to the signed URL that
  * `createBatch` returns under the matching `filename`.
  *   - `key`      — internal id (form state, {@link BatchFiles}, tests); not sent.
- *   - `filename` — the canonical name mf_service keys the file by, both in the
+ *   - `filename` — the canonical name mf_ai_service keys the file by, both in the
  *                  `upload_urls` map it returns and as the stored object. The
  *                  upload uses THIS, never the user's arbitrary original filename.
  *   - `group`    — source (`mzmine` / `gnps` / `custom`), for grouping the inputs
@@ -144,7 +144,7 @@ export type BatchFiles = Record<BatchFileKey, File>;
  * The `201` body of `POST /batches`: the new batch (status `creating`) plus one
  * short-lived signed Cloud Storage upload URL per required file, keyed by the
  * canonical {@link BatchFilename}. The browser PUTs each file straight to its URL
- * (the bytes never pass through mf_app or mf_service), then calls
+ * (the bytes never pass through mf_app or mf_ai_service), then calls
  * {@link completeBatch}. URLs expire quickly (~15 min), so upload promptly.
  */
 export interface BatchCreation {
@@ -155,13 +155,13 @@ export interface BatchCreation {
 /**
  * Optional abundance configuration for {@link createBatch} — the `POST /batches`
  * body beyond the required `name`. Every field is optional; omit one to let
- * mf_service apply its default (so passing `{}` reproduces the old name-only
+ * mf_ai_service apply its default (so passing `{}` reproduces the old name-only
  * call).
  */
 export interface AbundanceConfig {
-  /** How replicates combine. mf_service default: `"mean"`. */
+  /** How replicates combine. mf_ai_service default: `"mean"`. */
   statistic?: string;
-  /** Which per-sample metric to use. mf_service default: `"area"`. */
+  /** Which per-sample metric to use. mf_ai_service default: `"area"`. */
   measure?: string;
   /**
    * `metadata.csv` column(s) to group abundances by — one `abundances - <field>`
@@ -172,7 +172,7 @@ export interface AbundanceConfig {
 }
 
 /**
- * Service identity from `GET /version`: mf_service's own name/description/
+ * Service identity from `GET /version`: mf_ai_service's own name/description/
  * version plus the `mf_engine` version it runs. Shown on the About page; only
  * the fields the app uses are typed.
  */

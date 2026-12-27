@@ -40,7 +40,7 @@ const { authMock } = vi.hoisted(() => ({ authMock: vi.fn() }));
 vi.mock("@/auth", () => ({ auth: authMock }));
 
 // BatchesCard is an async Server Component that reads the session and calls
-// mf_service; importing it would pull in the full Auth.js runtime. Stub it so
+// mf_ai_service; importing it would pull in the full Auth.js runtime. Stub it so
 // this test stays focused on Home's own wiring. BatchesCard has its own tests.
 vi.mock("@/components/batches/summary-card", () => ({
   default: () => <div data-testid="batches-card" />,

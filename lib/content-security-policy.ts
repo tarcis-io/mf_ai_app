@@ -16,8 +16,8 @@
  *   - `script-src`: `'unsafe-eval'` is DEV ONLY (React's dev build needs it;
  *     gated out of prod).
  *   - `connect-src`: allows `https://storage.googleapis.com` for the browser's
- *     direct-to-storage batch uploads. (mf_service is called server-side, which
- *     the browser CSP never governs — no mf_service origin needed here.)
+ *     direct-to-storage batch uploads. (mf_ai_service is called server-side, which
+ *     the browser CSP never governs — no mf_ai_service origin needed here.)
  *   - `form-action`: allows Google's OAuth endpoint for the sign-in POST.
  */
 

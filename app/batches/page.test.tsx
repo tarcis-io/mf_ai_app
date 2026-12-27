@@ -24,7 +24,7 @@ vi.mock("@/components/shell/logged-in-template", () => ({
 }));
 
 // BatchesListCard is an async Server Component that reads the session and calls
-// mf_service; importing it would pull in the full Auth.js runtime. Stub it so
+// mf_ai_service; importing it would pull in the full Auth.js runtime. Stub it so
 // this test stays focused on the page's own wiring. BatchesListCard has its own
 // tests.
 vi.mock("@/components/batches/list-card", () => ({

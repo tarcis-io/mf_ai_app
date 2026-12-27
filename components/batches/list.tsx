@@ -24,7 +24,7 @@ export interface BatchListItem {
   id: string;
   name: string;
   status: BatchStatus;
-  /** Raw ISO timestamp from mf_service, e.g. `2026-01-15T09:30:00Z`. */
+  /** Raw ISO timestamp from mf_ai_service, e.g. `2026-01-15T09:30:00Z`. */
   created: string;
   /** Server-formatted display date, e.g. `15 Jan 2026`. */
   createdLabel: string;
@@ -42,7 +42,7 @@ interface BatchesListProps {
  * the server hands down the full sorted list once and filtering is client-side.
  *
  * A Client Component owning the filter state. The data fetch stays on the server
- * (see `BatchesListCard`) so the `mf_service` base URL and `X-User-Id` header
+ * (see `BatchesListCard`) so the `mf_ai_service` base URL and `X-User-Id` header
  * never reach the browser. Empty states are contextual: no batches at all vs.
  * none matching the filters.
  */

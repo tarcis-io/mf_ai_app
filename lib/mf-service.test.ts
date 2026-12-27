@@ -38,7 +38,7 @@ import { makeBatch } from "@/test/factories";
 
 describe("listBatches", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
 
   afterEach(() => {
@@ -46,7 +46,7 @@ describe("listBatches", () => {
     vi.restoreAllMocks();
   });
 
-  it("GETs {MF_SERVICE_URL}/batches with the X-User-Id header, uncached", async () => {
+  it("GETs {MF_AI_SERVICE_URL}/batches with the X-User-Id header, uncached", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response("[]", { status: 200 }));
@@ -67,7 +67,7 @@ describe("listBatches", () => {
   ])(
     "strips trailing slashes on the base URL so the path doesn't double up (%s)",
     async (base) => {
-      vi.stubEnv("MF_SERVICE_URL", base);
+      vi.stubEnv("MF_AI_SERVICE_URL", base);
       const fetchMock = vi
         .spyOn(globalThis, "fetch")
         .mockResolvedValue(new Response("[]", { status: 200 }));
@@ -111,7 +111,7 @@ describe("listBatches", () => {
     await listBatches("user-123");
 
     // The fetch carries an AbortSignal (from AbortSignal.timeout) so the render
-    // can't hang indefinitely on mf_service.
+    // can't hang indefinitely on mf_ai_service.
     const init = fetchMock.mock.calls[0]![1];
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
@@ -204,11 +204,11 @@ describe("listBatches", () => {
     await expect(listBatches("user-123")).rejects.toThrow();
   });
 
-  it("throws when MF_SERVICE_URL is unset", async () => {
-    vi.stubEnv("MF_SERVICE_URL", undefined as unknown as string);
+  it("throws when MF_AI_SERVICE_URL is unset", async () => {
+    vi.stubEnv("MF_AI_SERVICE_URL", undefined as unknown as string);
     const fetchMock = vi.spyOn(globalThis, "fetch");
 
-    await expect(listBatches("user-123")).rejects.toThrow(/MF_SERVICE_URL/);
+    await expect(listBatches("user-123")).rejects.toThrow(/MF_AI_SERVICE_URL/);
     // We never attempt the request without a base URL.
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -216,14 +216,14 @@ describe("listBatches", () => {
 
 describe("getBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("GETs {MF_SERVICE_URL}/batches/{id} with the X-User-Id header, uncached", async () => {
+  it("GETs {MF_AI_SERVICE_URL}/batches/{id} with the X-User-Id header, uncached", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(JSON.stringify(makeBatch()), { status: 200 }));
@@ -304,11 +304,11 @@ describe("getBatch", () => {
     expect(fetchMock.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("throws when MF_SERVICE_URL is unset", async () => {
-    vi.stubEnv("MF_SERVICE_URL", undefined as unknown as string);
+  it("throws when MF_AI_SERVICE_URL is unset", async () => {
+    vi.stubEnv("MF_AI_SERVICE_URL", undefined as unknown as string);
     const fetchMock = vi.spyOn(globalThis, "fetch");
 
-    await expect(getBatch("user-123", "batch-1")).rejects.toThrow(/MF_SERVICE_URL/);
+    await expect(getBatch("user-123", "batch-1")).rejects.toThrow(/MF_AI_SERVICE_URL/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -324,14 +324,14 @@ describe("listBatchFiles", () => {
   ];
 
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("GETs {MF_SERVICE_URL}/batches/{id}/files with X-User-Id, uncached", async () => {
+  it("GETs {MF_AI_SERVICE_URL}/batches/{id}/files with X-User-Id, uncached", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(JSON.stringify(FILES), { status: 200 }));
@@ -409,21 +409,21 @@ describe("listBatchFiles", () => {
 
 describe("getServiceInfo", () => {
   const INFO = {
-    name: "mf_service",
-    description: "MassFlow service: a FastAPI service exposing the MassFlow engine over HTTP.",
+    name: "mf_ai_service",
+    description: "MassFlow AI service: a FastAPI service exposing the MassFlow engine over HTTP.",
     version: "0.1.0",
     engine_version: "0.1.0",
   };
 
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("GETs {MF_SERVICE_URL}/version, uncached, with no X-User-Id (not per-user)", async () => {
+  it("GETs {MF_AI_SERVICE_URL}/version, uncached, with no X-User-Id (not per-user)", async () => {
     const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
@@ -455,7 +455,7 @@ describe("getServiceInfo", () => {
 
     expect(info.version).toBe("0.1.0");
     expect(info.engine_version).toBe("0.1.0");
-    expect(info.name).toBe("mf_service");
+    expect(info.name).toBe("mf_ai_service");
   });
 
   it("throws on a non-2xx response (so the caller can show 'unavailable')", async () => {
@@ -470,7 +470,7 @@ describe("getServiceInfo", () => {
     // A 2xx whose body lacks version/engine_version (e.g. an older service or a
     // proxy error page) must not surface the wrong strings on the About card.
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ name: "mf_service" }), {
+      new Response(JSON.stringify({ name: "mf_ai_service" }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -490,11 +490,11 @@ describe("getServiceInfo", () => {
     await expect(getServiceInfo()).rejects.toThrow();
   });
 
-  it("throws when MF_SERVICE_URL is unset (never attempts the request)", async () => {
-    vi.stubEnv("MF_SERVICE_URL", undefined as unknown as string);
+  it("throws when MF_AI_SERVICE_URL is unset (never attempts the request)", async () => {
+    vi.stubEnv("MF_AI_SERVICE_URL", undefined as unknown as string);
     const fetchMock = vi.spyOn(globalThis, "fetch");
 
-    await expect(getServiceInfo()).rejects.toThrow(/MF_SERVICE_URL/);
+    await expect(getServiceInfo()).rejects.toThrow(/MF_AI_SERVICE_URL/);
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
@@ -503,7 +503,7 @@ describe("fetchResultsWorkbook", () => {
   // A tiny stand-in for the xlsx bytes — fetchResultsWorkbook returns the raw
   // body untouched, so the actual ZIP contents don't matter here (the real
   // unzip/parse is covered in parse-xlsx.test.ts). We only assert it hands back
-  // exactly the bytes mf_service returned.
+  // exactly the bytes mf_ai_service returned.
   const WORKBOOK_BYTES = new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3, 4]);
 
   function workbookResponse(status = 200): Response {
@@ -517,7 +517,7 @@ describe("fetchResultsWorkbook", () => {
   }
 
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -546,7 +546,7 @@ describe("fetchResultsWorkbook", () => {
 
     const bytes = await fetchResultsWorkbook("user-123", "batch-1");
 
-    // The exact bytes mf_service sent, as a Uint8Array for the parser.
+    // The exact bytes mf_ai_service sent, as a Uint8Array for the parser.
     expect(bytes).toBeInstanceOf(Uint8Array);
     expect(Array.from(bytes)).toEqual(Array.from(WORKBOOK_BYTES));
   });
@@ -594,12 +594,12 @@ describe("fetchResultsWorkbook", () => {
     );
   });
 
-  it("throws when MF_SERVICE_URL is unset (never attempts the request)", async () => {
-    vi.stubEnv("MF_SERVICE_URL", undefined as unknown as string);
+  it("throws when MF_AI_SERVICE_URL is unset (never attempts the request)", async () => {
+    vi.stubEnv("MF_AI_SERVICE_URL", undefined as unknown as string);
     const fetchMock = vi.spyOn(globalThis, "fetch");
 
     await expect(fetchResultsWorkbook("user-123", "batch-1")).rejects.toThrow(
-      /MF_SERVICE_URL/,
+      /MF_AI_SERVICE_URL/,
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -698,7 +698,7 @@ function makeCreationResponse(overrides: Partial<Batch> = {}) {
 
 describe("createBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
 
   afterEach(() => {
@@ -706,7 +706,7 @@ describe("createBatch", () => {
     vi.restoreAllMocks();
   });
 
-  it("POSTs a JSON {name} body to {MF_SERVICE_URL}/batches with the X-User-Id header", async () => {
+  it("POSTs a JSON {name} body to {MF_AI_SERVICE_URL}/batches with the X-User-Id header", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
@@ -751,7 +751,7 @@ describe("createBatch", () => {
     });
   });
 
-  it("omits unset abundance options so mf_service applies its defaults", async () => {
+  it("omits unset abundance options so mf_ai_service applies its defaults", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
@@ -848,12 +848,12 @@ describe("createBatch", () => {
     expect((err as Error).message).toMatch(/422/);
   });
 
-  it("throws when MF_SERVICE_URL is unset (never attempts the request)", async () => {
-    vi.stubEnv("MF_SERVICE_URL", undefined as unknown as string);
+  it("throws when MF_AI_SERVICE_URL is unset (never attempts the request)", async () => {
+    vi.stubEnv("MF_AI_SERVICE_URL", undefined as unknown as string);
     const fetchMock = vi.spyOn(globalThis, "fetch");
 
     await expect(createBatch("user-123", "Spring run")).rejects.toThrow(
-      /MF_SERVICE_URL/,
+      /MF_AI_SERVICE_URL/,
     );
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -861,14 +861,14 @@ describe("createBatch", () => {
 
 describe("completeBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("POSTs {MF_SERVICE_URL}/batches/{id}/complete with the X-User-Id header", async () => {
+  it("POSTs {MF_AI_SERVICE_URL}/batches/{id}/complete with the X-User-Id header", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
@@ -947,14 +947,14 @@ describe("completeBatch", () => {
 
 describe("renameBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("PATCHes {MF_SERVICE_URL}/batches/{id} with JSON {name} and X-User-Id", async () => {
+  it("PATCHes {MF_AI_SERVICE_URL}/batches/{id} with JSON {name} and X-User-Id", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(
@@ -1064,14 +1064,14 @@ describe("renameBatch", () => {
 
 describe("deleteBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it("DELETEs {MF_SERVICE_URL}/batches/{id} with X-User-Id", async () => {
+  it("DELETEs {MF_AI_SERVICE_URL}/batches/{id} with X-User-Id", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValue(new Response(null, { status: 204 }));
@@ -1166,7 +1166,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
   /**
    * Install a `fetch` mock that answers the metadata identity request with
    * `token` and every other request with `serviceResponse()`. Returns the spy so
-   * tests can inspect calls. `serviceResponse` is a factory so each mf_service
+   * tests can inspect calls. `serviceResponse` is a factory so each mf_ai_service
    * call gets a fresh Response (a body can only be read once).
    */
   function stubFetch(
@@ -1190,7 +1190,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
   }
 
   beforeEach(() => {
-    vi.stubEnv("MF_SERVICE_URL", BASE);
+    vi.stubEnv("MF_AI_SERVICE_URL", BASE);
   });
 
   afterEach(() => {
@@ -1211,7 +1211,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
 
     const headers = new Headers(fetchMock.mock.calls[0]![1]?.headers);
     expect(headers.get("Authorization")).toBeNull();
-    // Only the mf_service call happened — the metadata server is never touched.
+    // Only the mf_ai_service call happened — the metadata server is never touched.
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(metadataCalls(fetchMock)).toHaveLength(0);
   });
@@ -1225,7 +1225,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
 
     await listBatches("user-123");
 
-    // The metadata request: correct identity URL, audience = the mf_service base
+    // The metadata request: correct identity URL, audience = the mf_ai_service base
     // URL, and the mandatory Metadata-Flavor header.
     const metadata = metadataCalls(fetchMock)[0]!;
     const url = metadata[0] as string;
@@ -1237,7 +1237,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
       "Google",
     );
 
-    // The mf_service call carries the token as a Bearer header, alongside the
+    // The mf_ai_service call carries the token as a Bearer header, alongside the
     // per-user X-User-Id.
     const serviceCall = fetchMock.mock.calls.find(
       ([input]) => !isMetadataCall(input),
@@ -1372,7 +1372,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
     },
   );
 
-  it("fails the request (and never calls mf_service) when the metadata server errors in production", async () => {
+  it("fails the request (and never calls mf_ai_service) when the metadata server errors in production", async () => {
     vi.stubEnv("NODE_ENV", "production");
     const { listBatches } = await freshModule();
 
@@ -1393,8 +1393,8 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
     // Wrapped with actionable context, preserving the underlying cause.
     expect((err as Error).message).toMatch(/Google ID token/i);
     expect((err as Error).cause).toBeInstanceOf(Error);
-    // Must not send an unauthenticated request mf_service would reject: only the
-    // metadata attempt happened, never the mf_service call.
+    // Must not send an unauthenticated request mf_ai_service would reject: only the
+    // metadata attempt happened, never the mf_ai_service call.
     expect(metadataCalls(fetchMock)).toHaveLength(1);
     expect(
       fetchMock.mock.calls.filter(([input]) => !isMetadataCall(input)),
@@ -1481,7 +1481,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
 
     // Exactly one metadata fetch served both concurrent callers.
     expect(metadataCalls(fetchMock)).toHaveLength(1);
-    // Both mf_service calls still happened, each with the Bearer token.
+    // Both mf_ai_service calls still happened, each with the Bearer token.
     const serviceCalls = fetchMock.mock.calls.filter(
       ([input]) => !isMetadataCall(input),
     );
@@ -1514,7 +1514,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
 
     // A 200 with a blank body (whitespace only) is a distinct failure from a
     // non-2xx: the token is unusable, so the call must fail rather than send an
-    // empty Bearer. mf_service must never be reached.
+    // empty Bearer. mf_ai_service must never be reached.
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
       .mockImplementation(async (input: unknown) => {

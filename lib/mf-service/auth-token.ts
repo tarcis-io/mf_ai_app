@@ -1,8 +1,8 @@
 /**
- * Service-to-service auth for mf_service on Cloud Run. In production this mints a
+ * Service-to-service auth for mf_ai_service on Cloud Run. In production this mints a
  * Google-signed OIDC token from the metadata server (cached per audience until
  * shortly before it expires) and returns it as a Bearer header; outside
- * production it returns `{}` (local mf_service is unauthenticated). This is the
+ * production it returns `{}` (local mf_ai_service is unauthenticated). This is the
  * second identity on every call — distinct from the per-user `X-User-Id` the
  * request layer adds. Depends on nothing else in the client, so `client` can
  * build on it without a cycle.
@@ -11,7 +11,7 @@
 import { connection } from "next/server";
 
 /**
- * How long (ms) to wait for mf_service (and the metadata server) before aborting
+ * How long (ms) to wait for mf_ai_service (and the metadata server) before aborting
  * — without it a hung backend would stall the render until the platform's own
  * timeout. On abort the fetch rejects with a `TimeoutError`, handled like any
  * other failure. Shared with the request layer (`client`).
@@ -135,13 +135,13 @@ async function getIdToken(audience: string): Promise<string> {
 }
 
 /**
- * Auth headers for an mf_service call. Outside production: `{}` (local
- * mf_service is unauthenticated). In production: a Bearer header with a
+ * Auth headers for an mf_ai_service call. Outside production: `{}` (local
+ * mf_ai_service is unauthenticated). In production: a Bearer header with a
  * Google-signed OIDC token for `audience` (the base URL Cloud Run validates).
  * Fails loudly if the token can't be obtained — better than sending a request
  * Cloud Run would 401 anyway — with the error wrapped for diagnosability.
  *
- * @param audience OIDC audience — the resolved mf_service base URL (`baseUrl`).
+ * @param audience OIDC audience — the resolved mf_ai_service base URL (`baseUrl`).
  */
 export async function authHeaders(
   audience: string,
@@ -164,9 +164,9 @@ export async function authHeaders(
     return { Authorization: `Bearer ${token}` };
   } catch (error) {
     throw new Error(
-      `Failed to obtain a Google ID token for mf_service (audience ${audience}). ` +
+      `Failed to obtain a Google ID token for mf_ai_service (audience ${audience}). ` +
         `On Cloud Run, ensure the service runs with a service account that has ` +
-        `the Cloud Run Invoker role on mf_service, and that the metadata server ` +
+        `the Cloud Run Invoker role on mf_ai_service, and that the metadata server ` +
         `is reachable (see DEPLOYMENT.md).`,
       { cause: error },
     );

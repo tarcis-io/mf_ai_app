@@ -50,7 +50,7 @@ describe("loadUserBatches", () => {
 
   it("returns an error result when listBatches throws, and logs it with the label", async () => {
     const logSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    listBatches.mockRejectedValue(new Error("mf_service GET /batches failed: 500"));
+    listBatches.mockRejectedValue(new Error("mf_ai_service GET /batches failed: 500"));
 
     const result = await loadUserBatches("BatchesCard");
 

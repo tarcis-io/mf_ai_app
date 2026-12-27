@@ -1,8 +1,8 @@
 /**
- * The batch CRUD endpoints of mf_service (`/batches…`), plus `summarizeBatches`
- * (the app derives totals here because mf_service has no counts endpoint). Each
+ * The batch CRUD endpoints of mf_ai_service (`/batches…`), plus `summarizeBatches`
+ * (the app derives totals here because mf_ai_service has no counts endpoint). Each
  * call sends `X-User-Id` (the caller's Google `sub`), scoping the batch to its
- * owner; mf_service returns `422` without it. The response shape-guards used only
+ * owner; mf_ai_service returns `422` without it. The response shape-guards used only
  * here are kept private to this module.
  */
 
@@ -58,7 +58,7 @@ async function parseBatchResponse(
 
 /**
  * List the batches owned by `userId`, newest first, via
- * `GET {MF_SERVICE_URL}/batches`. Additionally throws if the body isn't a JSON
+ * `GET {MF_AI_SERVICE_URL}/batches`. Additionally throws if the body isn't a JSON
  * array of batch objects.
  */
 export async function listBatches(userId: string): Promise<Batch[]> {
@@ -66,7 +66,7 @@ export async function listBatches(userId: string): Promise<Batch[]> {
 
   if (!response.ok) {
     throw new Error(
-      `mf_service GET /batches failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service GET /batches failed: ${response.status} ${response.statusText}`,
     );
   }
 
@@ -76,13 +76,13 @@ export async function listBatches(userId: string): Promise<Batch[]> {
   const body: unknown = await response.json();
   if (!Array.isArray(body)) {
     throw new Error(
-      `mf_service GET /batches returned a non-array body (got ${typeof body})`,
+      `mf_ai_service GET /batches returned a non-array body (got ${typeof body})`,
     );
   }
   // Throw (not filter) on a wrong element so it's a failure, not a silent undercount.
   if (!body.every(isBatch)) {
     throw new Error(
-      "mf_service GET /batches returned an array with a non-batch element",
+      "mf_ai_service GET /batches returned an array with a non-batch element",
     );
   }
 
@@ -90,9 +90,9 @@ export async function listBatches(userId: string): Promise<Batch[]> {
 }
 
 /**
- * Fetch one batch owned by `userId` via `GET {MF_SERVICE_URL}/batches/{id}`.
+ * Fetch one batch owned by `userId` via `GET {MF_AI_SERVICE_URL}/batches/{id}`.
  * Throws {@link BatchNotFoundError} on `404` — the batch is absent or owned by
- * someone else (mf_service scopes by `(user_id, id)`, so another user's batch
+ * someone else (mf_ai_service scopes by `(user_id, id)`, so another user's batch
  * reads as absent).
  */
 export async function getBatch(userId: string, id: string): Promise<Batch> {
@@ -106,11 +106,11 @@ export async function getBatch(userId: string, id: string): Promise<Batch> {
   }
   if (!response.ok) {
     throw new Error(
-      `mf_service GET /batches/${id} failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service GET /batches/${id} failed: ${response.status} ${response.statusText}`,
     );
   }
 
-  return parseBatchResponse(response, `mf_service GET /batches/${id}`);
+  return parseBatchResponse(response, `mf_ai_service GET /batches/${id}`);
 }
 
 /**
@@ -137,7 +137,7 @@ function isBatchCreation(
 /**
  * Step 1 of the three-step create flow: `POST /batches` with a JSON body of the
  * required `name` plus any {@link AbundanceConfig} the caller sets (`statistic`,
- * `measure`, `fields`). Unset options are omitted from the body so mf_service
+ * `measure`, `fields`). Unset options are omitted from the body so mf_ai_service
  * applies its own defaults (`mean` / `area` / engine-chosen grouping) — a
  * `undefined` is dropped by `JSON.stringify`, so it never reaches the wire as a
  * `null` that would override the default. Returns the new batch (status
@@ -170,14 +170,14 @@ export async function createBatch(
 
   if (!response.ok) {
     throw new Error(
-      `mf_service POST /batches failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service POST /batches failed: ${response.status} ${response.statusText}`,
     );
   }
 
   const body: unknown = await response.json();
   if (!isBatchCreation(body)) {
     throw new Error(
-      "mf_service POST /batches returned an unexpected body (not a batch + upload URLs)",
+      "mf_ai_service POST /batches returned an unexpected body (not a batch + upload URLs)",
     );
   }
   return { batch: body.batch, uploadUrls: body.upload_urls };
@@ -187,7 +187,7 @@ export async function createBatch(
  * Step 3 of the create flow: `POST /batches/{id}/complete`, called once every
  * file has been uploaded to its signed URL. Moves the batch from `creating` to
  * `created`. Throws {@link BatchNotFoundError} on `404` (batch absent or another
- * user's) and {@link BatchIncompleteError} on `409` — mf_service returns `409`
+ * user's) and {@link BatchIncompleteError} on `409` — mf_ai_service returns `409`
  * both when a required file is still missing and when the batch isn't in
  * `creating` (e.g. already completed); the caller shows the message either way.
  */
@@ -205,11 +205,11 @@ export async function completeBatch(userId: string, id: string): Promise<Batch> 
   }
   if (!response.ok) {
     throw new Error(
-      `mf_service POST /batches/${id}/complete failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service POST /batches/${id}/complete failed: ${response.status} ${response.statusText}`,
     );
   }
 
-  return parseBatchResponse(response, `mf_service POST /batches/${id}/complete`);
+  return parseBatchResponse(response, `mf_ai_service POST /batches/${id}/complete`);
 }
 
 /**
@@ -238,11 +238,11 @@ export async function renameBatch(
   }
   if (!response.ok) {
     throw new Error(
-      `mf_service PATCH /batches/${id} failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service PATCH /batches/${id} failed: ${response.status} ${response.statusText}`,
     );
   }
 
-  return parseBatchResponse(response, `mf_service PATCH /batches/${id}`);
+  return parseBatchResponse(response, `mf_ai_service PATCH /batches/${id}`);
 }
 
 /**
@@ -262,7 +262,7 @@ export async function deleteBatch(userId: string, id: string): Promise<void> {
   }
   if (!response.ok) {
     throw new Error(
-      `mf_service DELETE /batches/${id} failed: ${response.status} ${response.statusText}`,
+      `mf_ai_service DELETE /batches/${id} failed: ${response.status} ${response.statusText}`,
     );
   }
 }

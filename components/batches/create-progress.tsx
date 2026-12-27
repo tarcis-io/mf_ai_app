@@ -157,7 +157,7 @@ export default function BatchCreateProgress({
       setRow(filename, { status: "done", fraction: 1 });
     }
 
-    // Step 3: confirm. mf_service verifies all five are present and flips the
+    // Step 3: confirm. mf_ai_service verifies all five are present and flips the
     // batch to `created`, then the action revalidates the list.
     setPhase("completing");
     const completed = await completeBatchAction(batchId);
@@ -181,7 +181,7 @@ export default function BatchCreateProgress({
   }, [run]);
 
   // Cancel after a failure: if a batch was already created, delete it so it
-  // doesn't linger forever in `creating` (mf_service would otherwise sweep it to
+  // doesn't linger forever in `creating` (mf_ai_service would otherwise sweep it to
   // `error` on timeout). Supersede the run first so no late upload callback
   // resurrects state, delete best-effort (a failure here still closes — the
   // timeout sweep is the backstop), then close. If create never succeeded,

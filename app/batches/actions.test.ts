@@ -132,7 +132,7 @@ describe("createBatchAction", () => {
 
   it("returns a generic (non-duplicate) result on any other failure", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    createBatch.mockRejectedValue(new Error("mf_service POST /batches failed: 500"));
+    createBatch.mockRejectedValue(new Error("mf_ai_service POST /batches failed: 500"));
 
     const failure = expectFailure(await createBatchAction("Spring run"));
 
