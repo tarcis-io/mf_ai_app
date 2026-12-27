@@ -19,7 +19,7 @@ export default function About() {
   return (
     <LoggedInTemplate title="About">
       {/* Three stacked cards: the app itself, then the two backend components
-          (mf_ai_service and the mf_engine it wraps), each with version + repo. */}
+          (mf_ai_service and the mf_ai_engine it wraps), each with version + repo. */}
       <div className="flex flex-col gap-6">
         {/* The app's own identity + links. Version is from package.json via
             app-info — no runtime fetch. */}
@@ -45,7 +45,7 @@ export default function About() {
               </ExternalLink>
             </InfoRow>
             <InfoRow label="Repository">
-              <RepoLink url={REPOSITORY_URLS.mf_app} />
+              <RepoLink url={REPOSITORY_URLS.mf_ai_app} />
             </InfoRow>
           </dl>
         </Card>
@@ -62,7 +62,7 @@ export default function About() {
 }
 
 /**
- * The mf_ai_service and mf_engine cards, fed by one `GET /version` call (server-side,
+ * The mf_ai_service and mf_ai_engine cards, fed by one `GET /version` call (server-side,
  * so `MF_AI_SERVICE_URL` stays off the browser). On failure both versions show
  * "unavailable" rather than throwing, so a backend hiccup degrades just these two
  * cards. Exported for unit testing.
@@ -105,9 +105,9 @@ export async function ServiceCards() {
       <ComponentCard
         id="about-mf-engine"
         title="Engine"
-        name="mf_engine"
+        name="mf_ai_engine"
         version={engineVersion}
-        repoUrl={REPOSITORY_URLS.mf_engine}
+        repoUrl={REPOSITORY_URLS.mf_ai_engine}
       />
     </>
   );
@@ -133,15 +133,15 @@ function ServiceCardsFallback() {
       <ComponentCard
         id="about-mf-engine"
         title="Engine"
-        name="mf_engine"
+        name="mf_ai_engine"
         version={skeleton}
-        repoUrl={REPOSITORY_URLS.mf_engine}
+        repoUrl={REPOSITORY_URLS.mf_ai_engine}
       />
     </>
   );
 }
 
-/** A backend component card (mf_ai_service / mf_engine): name, version, and repository as rows. */
+/** A backend component card (mf_ai_service / mf_ai_engine): name, version, and repository as rows. */
 function ComponentCard({
   id,
   title,

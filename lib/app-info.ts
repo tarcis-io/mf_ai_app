@@ -8,7 +8,7 @@ import { description, version } from "@/package.json";
  * `version` and `description` are read from `package.json` (the authoritative
  * source for both), so bumping the package version updates everywhere at once.
  * The display name lives here because `package.json`'s `name` is the package id
- * (`mf_app`), not the product name.
+ * (`mf_ai_app`), not the product name.
  *
  * Plain module constants (no runtime data), so this is safe to import from
  * Server or Client Components; importing the fields rather than the whole
@@ -36,7 +36,7 @@ export const DEVELOPER_EMAIL = "t@rcis.io";
  * (not a list) so each About card can pull its own repo link directly.
  */
 export const REPOSITORY_URLS = {
-  mf_app: "https://github.com/tarcis-io/mf_app",
+  mf_ai_app: "https://github.com/tarcis-io/mf_ai_app",
   mf_ai_service: "https://github.com/tarcis-io/mf_ai_service",
-  mf_engine: "https://github.com/tarcis-io/mf_engine",
+  mf_ai_engine: "https://github.com/tarcis-io/mf_ai_engine",
 } as const;

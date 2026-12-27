@@ -17,7 +17,7 @@ ARG NODE_DIGEST=sha256:0c6375bcc1ee170c22bd04e11b7c1ff9afc3bb16a865a2629308ceb4b
 # Keep in lockstep with package.json "packageManager" (corepack activates this
 # exact version); a drift means the image builds with a different pnpm than
 # local/CI, defeating the point of pinning.
-ARG PNPM_VERSION=12.30.1
+ARG PNPM_VERSION=12.31.0
 
 # ---- deps: install production + dev deps (dev needed to build) ----
 FROM node:${NODE_VERSION}-slim@${NODE_DIGEST} AS deps

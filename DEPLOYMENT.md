@@ -1,6 +1,6 @@
 # Deployment
 
-`mf_app` ships as a multi-stage Docker image (Next.js [standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output)) and is designed to run on **Google Cloud Run**. This guide covers building the image, the required environment variables, the Google OAuth setup, and the first deploy.
+`mf_ai_app` ships as a multi-stage Docker image (Next.js [standalone output](https://nextjs.org/docs/app/api-reference/config/next-config-js/output)) and is designed to run on **Google Cloud Run**. This guide covers building the image, the required environment variables, the Google OAuth setup, and the first deploy.
 
 > **TL;DR of the part people get wrong:** on Cloud Run you **must** set `AUTH_URL` to the service's public origin and `AUTH_TRUST_HOST=true`, and register `https://<origin>/api/auth/callback/google` as an Authorized redirect URI in Google. Miss these and sign-in fails with an `UntrustedHost` or redirect-mismatch error. The app now fails fast at startup if `AUTH_SECRET`/`AUTH_GOOGLE_ID`/`AUTH_GOOGLE_SECRET` (and, in production, `AUTH_URL`, `AUTH_TRUST_HOST`, and `MF_AI_SERVICE_URL`) are missing — see [Environment variables](#environment-variables).
 
@@ -14,7 +14,7 @@
 
 ## Environment variables
 
-`mf_app` validates these at server startup (`env.ts`, called from `auth.ts`). A missing or empty required variable throws immediately with a descriptive error instead of failing later at first sign-in. Validation is skipped during `next build` (secrets are injected at deploy, not build).
+`mf_ai_app` validates these at server startup (`env.ts`, called from `auth.ts`). A missing or empty required variable throws immediately with a descriptive error instead of failing later at first sign-in. Validation is skipped during `next build` (secrets are injected at deploy, not build).
 
 | Variable             | Required                     | Description                                                                                                                                                                                                                                                                                                                      |
 | -------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -118,7 +118,7 @@ Then add `$URL/api/auth/callback/google` to the OAuth client's Authorized redire
 
 ### 4. Allow mf-app to call mf-service (service-to-service auth)
 
-In production, `mf_app` attaches a Google-signed **OIDC ID token** to every
+In production, `mf_ai_app` attaches a Google-signed **OIDC ID token** to every
 request it makes to `mf_ai_service` (audience = `MF_AI_SERVICE_URL`; see
 [Service-to-service authentication](#service-to-service-authentication) and
 `lib/mf-service/auth-token.ts`). This lets `mf_ai_service` be deployed **privately** — without
@@ -161,22 +161,22 @@ Notes:
 
 ## Creating a batch (direct-to-storage uploads)
 
-Creating a batch is a three-step flow, and **the file bytes never pass through mf_app** — the browser uploads them straight to Cloud Storage:
+Creating a batch is a three-step flow, and **the file bytes never pass through mf_ai_app** — the browser uploads them straight to Cloud Storage:
 
 1. `POST /batches` (JSON `name`, plus optional abundance settings — `statistic`/`measure`/`fields`) returns the new batch plus one short-lived **signed upload URL** per required file.
 2. The browser `PUT`s each file directly to its signed URL.
 3. `POST /batches/{id}/complete` confirms the uploads and moves the batch to `created`.
 
-Because no file bytes transit a Server Action, there is **no `bodySizeLimit` to configure and no memory headroom to reserve** for uploads — only the small JSON create/complete calls hit mf_app, well under Next's 1 MB default. The default Cloud Run memory is fine for this; size the instance for your render workload, not for uploads. The app still guards the combined file size at `MAX_BATCH_UPLOAD_BYTES` (**1 GiB**, in `lib/mf-service/types.ts`) as a pre-upload sanity check in the dialog; changing it needs a rebuild + redeploy.
+Because no file bytes transit a Server Action, there is **no `bodySizeLimit` to configure and no memory headroom to reserve** for uploads — only the small JSON create/complete calls hit mf_ai_app, well under Next's 1 MB default. The default Cloud Run memory is fine for this; size the instance for your render workload, not for uploads. The app still guards the combined file size at `MAX_BATCH_UPLOAD_BYTES` (**1 GiB**, in `lib/mf-service/types.ts`) as a pre-upload sanity check in the dialog; changing it needs a rebuild + redeploy.
 
 Two operational requirements for this flow:
 
-- **The browser must be allowed to reach Cloud Storage.** mf_app's CSP already lists `https://storage.googleapis.com` in `connect-src` (see [Security headers](#security-headers)); if you front Storage with a custom domain, add that origin too.
+- **The browser must be allowed to reach Cloud Storage.** mf_ai_app's CSP already lists `https://storage.googleapis.com` in `connect-src` (see [Security headers](#security-headers)); if you front Storage with a custom domain, add that origin too.
 - **mf_ai_service signs the URLs**, so its service account needs permission to do so (e.g. `roles/storage.objectAdmin` on the bucket, plus the token-signing the Storage client library requires). That's configured on `mf_ai_service`, not here — see its deployment guide. The signed URLs are short-lived (~15 min); on a failure the dialog's **Try again** resumes with the *same* URLs (re-running only the files that didn't finish), so if they lapse mid-upload, cancel and create the batch again to get a fresh set.
 
 ### Bucket CORS (required)
 
-The browser `PUT`s to `https://storage.googleapis.com` from mf_app's own origin, so the **bucket** must return CORS headers for that origin or the upload fails the preflight with:
+The browser `PUT`s to `https://storage.googleapis.com` from mf_ai_app's own origin, so the **bucket** must return CORS headers for that origin or the upload fails the preflight with:
 
 ```
 Access to XMLHttpRequest at 'https://storage.googleapis.com/…' from origin
@@ -203,19 +203,19 @@ gcloud storage buckets update gs://<your-bucket> --cors-file=/tmp/cors.json
 
 Notes:
 - `method` needs `PUT` (the upload verb). The browser's preflight is `OPTIONS`, which GCS answers automatically once a rule matches — don't list `OPTIONS` yourself.
-- `responseHeader` must include any header the PUT sends; mf_app sends only `Content-Type`.
+- `responseHeader` must include any header the PUT sends; mf_ai_app sends only `Content-Type`.
 - Verify with `gcloud storage buckets describe gs://<your-bucket> --format='default(cors_config)'`. Changes propagate within a minute or so.
-- The bucket is owned by `mf_ai_service`'s deployment, so this normally lives in its guide; it's here because the CORS error surfaces in mf_app's dialog.
+- The bucket is owned by `mf_ai_service`'s deployment, so this normally lives in its guide; it's here because the CORS error surfaces in mf_ai_app's dialog.
 
 ## Security headers
 
-`mf_app` sends a strict **Content-Security-Policy** and a set of hardening headers (`Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-DNS-Prefetch-Control`) — all static, all from `next.config.ts` (applied via `headers()`). No extra Cloud Run / App Hosting configuration is required.
+`mf_ai_app` sends a strict **Content-Security-Policy** and a set of hardening headers (`Strict-Transport-Security`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `X-DNS-Prefetch-Control`) — all static, all from `next.config.ts` (applied via `headers()`). No extra Cloud Run / App Hosting configuration is required.
 
 The CSP is **static** (no per-request nonce) so it works with `cacheComponents` (Partial Prerendering) and a CDN; `connect-src` allows `https://storage.googleapis.com` for the browser's direct-to-storage uploads (see [Creating a batch](#creating-a-batch-direct-to-storage-uploads)). The canonical policy and its full rationale — why a nonce was abandoned here, and why it lives in a dedicated module that survives App Hosting's deploy-time `next.config.ts` rewrite — are in **`lib/content-security-policy.ts`** (`proxy.ts` sets no headers). The troubleshooting table below covers the CSP violations you'd see if a directive is changed.
 
 ## Service-to-service authentication
 
-`mf_app` calls `mf_ai_service` **server-side** (never from the browser), and in
+`mf_ai_app` calls `mf_ai_service` **server-side** (never from the browser), and in
 production authenticates those calls with a Google-signed **OIDC ID token**
 rather than leaving `mf_ai_service` open. The token is fetched directly from the
 Cloud Run **metadata server** — no SDK or extra dependency — by a plain request to

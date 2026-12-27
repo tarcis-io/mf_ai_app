@@ -1,4 +1,4 @@
-# mf_app
+# mf_ai_app
 
 **MassFlow AI App** — metabolomics batch processing, made simple.
 
@@ -28,7 +28,7 @@ and never overwrites an existing file. See
 
 ## Authentication
 
-`mf_app` authenticates users with [Auth.js](https://authjs.dev) (NextAuth v5)
+`mf_ai_app` authenticates users with [Auth.js](https://authjs.dev) (NextAuth v5)
 using Google as the sole identity provider. Every route is protected by
 default: unauthenticated visitors are redirected to `/login`, where
 "Continue with Google" starts the OAuth flow and returns them to the home page
@@ -107,7 +107,7 @@ pnpm start  # run the production build
 
 ## Deployment
 
-`mf_app` ships with a `Dockerfile` (multi-stage, Next.js standalone output)
+`mf_ai_app` ships with a `Dockerfile` (multi-stage, Next.js standalone output)
 and is set up to run on **Google Cloud Run**. See **[`DEPLOYMENT.md`](./DEPLOYMENT.md)**
 for the full guide: building the image, the required production environment
 variables (`AUTH_URL`, `AUTH_TRUST_HOST`, secrets via Secret Manager), the
@@ -226,8 +226,8 @@ session and composes `AppShell`, the client component holding the shared chrome
 | [mf_ai_service](https://github.com/tarcis-io/mf_ai_service) | HTTP API `mf_ai_app` talks to (FastAPI).                    |
 | [mf_ai_engine](https://github.com/tarcis-io/mf_ai_engine)   | Core processing engine, used internally by `mf_ai_service`. |
 
-User authentication is handled in `mf_app` itself (see
-[Authentication](#authentication)). `mf_app` reaches `mf_ai_service` server-side
+User authentication is handled in `mf_ai_app` itself (see
+[Authentication](#authentication)). `mf_ai_app` reaches `mf_ai_service` server-side
 through a small client in `lib/mf-service`, pointed at the base URL in the
 `MF_AI_SERVICE_URL` environment variable. Each call identifies the end user with an
 `X-User-Id` request header carrying the Google account id (the OAuth `sub`,
@@ -240,14 +240,14 @@ Google-signed ID token so `mf_ai_service` can run privately (see
 status) and lets them create a batch, rename, and delete. `mf_ai_service` has no
 counts endpoint, so the totals are derived from the list server-side. The
 **About** page is a second consumer: it reads `GET /version` to display the
-running `mf_ai_service` and `mf_engine` versions.
+running `mf_ai_service` and `mf_ai_engine` versions.
 
 `MF_AI_SERVICE_URL` is required in production (the app fails fast without it) and
 optional locally — if it's unset, the batch views and the About version card
 show an error/unavailable state and the rest of the app works.
 
 **Creating a batch (three-step upload).** The file bytes never pass through
-mf_app: the New-batch dialog creates the batch, `PUT`s each file straight to a
+mf_ai_app: the New-batch dialog creates the batch, `PUT`s each file straight to a
 short-lived signed Cloud Storage URL (shown live as a per-file progress bar; the
 CSP allows `storage.googleapis.com`), then confirms. The app guards the combined
 size at `MAX_BATCH_UPLOAD_BYTES` (**1 GiB**) as a pre-upload sanity check. See

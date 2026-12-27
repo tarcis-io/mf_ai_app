@@ -16,7 +16,7 @@ export type BatchFilesResult = { files: BatchFile[] } | { error: true };
  * The batch's stored files: one row per file (name + size + a Download button),
  * with a "Download all" (zip) in the footer when there's at least one file.
  *
- * Downloads go through mf_app's own proxy routes (`/api/batches/[id]/files/...`),
+ * Downloads go through mf_ai_app's own proxy routes (`/api/batches/[id]/files/...`),
  * which attach the server-only auth. Per-file downloads are plain `download`
  * links; "Download all" is a `DownloadAllButton` that fetches the archive so it
  * can show a loading state while the (possibly slow) zip is built. A

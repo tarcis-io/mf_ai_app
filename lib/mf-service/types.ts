@@ -144,7 +144,7 @@ export type BatchFiles = Record<BatchFileKey, File>;
  * The `201` body of `POST /batches`: the new batch (status `creating`) plus one
  * short-lived signed Cloud Storage upload URL per required file, keyed by the
  * canonical {@link BatchFilename}. The browser PUTs each file straight to its URL
- * (the bytes never pass through mf_app or mf_ai_service), then calls
+ * (the bytes never pass through mf_ai_app or mf_ai_service), then calls
  * {@link completeBatch}. URLs expire quickly (~15 min), so upload promptly.
  */
 export interface BatchCreation {
@@ -173,7 +173,7 @@ export interface AbundanceConfig {
 
 /**
  * Service identity from `GET /version`: mf_ai_service's own name/description/
- * version plus the `mf_engine` version it runs. Shown on the About page; only
+ * version plus the `mf_ai_engine` version it runs. Shown on the About page; only
  * the fields the app uses are typed.
  */
 export interface ServiceInfo {

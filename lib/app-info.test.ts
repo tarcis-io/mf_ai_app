@@ -21,7 +21,7 @@ import {
  */
 describe("app-info", () => {
   it("exposes the product display name (not the package id)", () => {
-    // The package id is `mf_app`; the product name is what users see.
+    // The package id is `mf_ai_app`; the product name is what users see.
     expect(APP_NAME).toBe("MassFlow AI");
   });
 
@@ -41,8 +41,8 @@ describe("app-info", () => {
     // The About page pulls each repo link by key, so the set must be exactly
     // these three (no more, no fewer) and each must be a GitHub URL.
     expect(Object.keys(REPOSITORY_URLS).sort()).toEqual([
-      "mf_app",
-      "mf_engine",
+      "mf_ai_app",
+      "mf_ai_engine",
       "mf_ai_service",
     ]);
     for (const url of Object.values(REPOSITORY_URLS)) {

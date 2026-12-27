@@ -145,14 +145,14 @@ describe("About page", () => {
       ).toHaveAttribute("href", "https://massflowai.com");
     });
 
-    it("links to the mf_app repository", () => {
+    it("links to the mf_ai_app repository", () => {
       render(<About />);
 
       expect(
         within(card("Application")).getByRole("link", {
-          name: "tarcis-io/mf_app",
+          name: "tarcis-io/mf_ai_app",
         }),
-      ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_app");
+      ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_ai_app");
     });
   });
 
@@ -171,14 +171,14 @@ describe("About page", () => {
   });
 
   describe("Engine card", () => {
-    it("shows the mf_engine name and a clickable repository", () => {
+    it("shows the mf_ai_engine name and a clickable repository", () => {
       render(<About />);
 
       const engine = card("Engine");
-      expect(value(engine, "Name")).toHaveTextContent("mf_engine");
+      expect(value(engine, "Name")).toHaveTextContent("mf_ai_engine");
       expect(
-        within(engine).getByRole("link", { name: "tarcis-io/mf_engine" }),
-      ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_engine");
+        within(engine).getByRole("link", { name: "tarcis-io/mf_ai_engine" }),
+      ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_ai_engine");
       expect(within(engine).getByText("Version")).toBeInTheDocument();
     });
   });
