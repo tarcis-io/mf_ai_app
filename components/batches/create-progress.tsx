@@ -80,8 +80,8 @@ export default function BatchCreateProgress({
   const [phase, setPhase] = useState<Phase>("creating");
   const [rows, setRows] = useState<FileRow[]>(initialRows);
   const [error, setError] = useState<string | null>(null);
-  // True while Cancel is deleting the half-created batch, so the footer can show
-  // a "Cancelling…" state and not fire the delete twice.
+  // True while Cancel is deleting the half-created batch, so its button can show
+  // a "Cancelling…" spinner and not fire the delete twice.
   const [cancelling, setCancelling] = useState(false);
   // Bumped each run so a superseded run (abandoned by a retry/unmount) exits
   // instead of writing state. Also lets the abort controller target one run.
@@ -256,7 +256,11 @@ export default function BatchCreateProgress({
           stopped). Both lock while the cancel-delete is in flight. */}
       {failed ? (
         <DialogFooter>
-          <SecondaryButton onClick={() => void handleCancel()} disabled={cancelling}>
+          <SecondaryButton
+            onClick={() => void handleCancel()}
+            disabled={cancelling}
+            busy={cancelling}
+          >
             {cancelling ? "Cancelling…" : "Cancel"}
           </SecondaryButton>
           <PrimaryButton

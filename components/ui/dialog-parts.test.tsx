@@ -39,6 +39,25 @@ describe("dialog-parts", () => {
       );
       expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
     });
+
+    it("shows a spinner and sets aria-busy while busy (like 'Download all')", () => {
+      const { rerender } = render(
+        <SecondaryButton onClick={vi.fn()}>Cancel</SecondaryButton>,
+      );
+      const idle = screen.getByRole("button", { name: "Cancel" });
+      expect(idle).toHaveAttribute("aria-busy", "false");
+      expect(idle.querySelector("svg")).toBeNull();
+
+      rerender(
+        <SecondaryButton onClick={vi.fn()} busy>
+          Cancelling…
+        </SecondaryButton>,
+      );
+      const busy = screen.getByRole("button", { name: "Cancelling…" });
+      expect(busy).toHaveAttribute("aria-busy", "true");
+      // The spinner is decorative, so the accessible name stays the label.
+      expect(busy.querySelector("svg.animate-spin")).not.toBeNull();
+    });
   });
 
   describe("PrimaryButton", () => {

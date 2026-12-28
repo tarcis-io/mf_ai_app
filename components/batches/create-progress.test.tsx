@@ -288,4 +288,21 @@ describe("BatchCreateProgress", () => {
     await vi.waitFor(() => expect(onCancel).toHaveBeenCalledOnce());
     errorSpy.mockRestore();
   });
+
+  it("shows a spinner on Cancel while the cancel-delete is in flight", async () => {
+    // Batch created, an upload fails, then Cancel deletes it. Hold the delete
+    // open so the Cancelling… spinner state is observable.
+    uploadToSignedUrl.mockRejectedValueOnce(new Error("upload failed: 403"));
+    deleteBatchAction.mockImplementation(() => new Promise(() => {})); // never resolves
+    renderProgress();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+
+    // The button swaps to a busy "Cancelling…" with a spinner, and both actions lock.
+    const cancelling = await screen.findByRole("button", { name: /cancelling/i });
+    expect(cancelling).toHaveAttribute("aria-busy", "true");
+    expect(cancelling.querySelector("svg.animate-spin")).not.toBeNull();
+    expect(cancelling).toBeDisabled();
+    expect(screen.getByRole("button", { name: /try again/i })).toBeDisabled();
+  });
 });

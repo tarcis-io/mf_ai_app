@@ -24,15 +24,21 @@ export function DialogFooter({ children }: { children: ReactNode }) {
 /**
  * The secondary/"Cancel" action: a bordered, low-emphasis button. Always
  * `type="button"` (never submits), and disabled while a request is in flight so
- * the dialog can't be dismissed out from under it.
+ * the dialog can't be dismissed out from under it. While `busy` it shows a
+ * leading {@link Spinner} and sets `aria-busy` — the same in-flight treatment as
+ * the primary/danger buttons and the "Download all" button (the caller still
+ * swaps the label, e.g. "Cancelling…", and typically keeps it `disabled` for the
+ * duration).
  */
 export function SecondaryButton({
   onClick,
   disabled = false,
+  busy = false,
   children,
 }: {
   onClick: () => void;
   disabled?: boolean;
+  busy?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -40,8 +46,10 @@ export function SecondaryButton({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex h-10 cursor-pointer items-center justify-center rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${SECONDARY_SURFACE}`}
+      aria-busy={busy}
+      className={`inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50 motion-reduce:transition-none ${SECONDARY_SURFACE}`}
     >
+      {busy ? <Spinner /> : null}
       {children}
     </button>
   );
