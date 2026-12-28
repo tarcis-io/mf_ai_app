@@ -103,7 +103,7 @@ export async function ServiceCards() {
         repoUrl={REPOSITORY_URLS.mf_ai_service}
       />
       <ComponentCard
-        id="about-mf-engine"
+        id="about-mf-ai-engine"
         title="Engine"
         name="mf_ai_engine"
         version={engineVersion}
@@ -131,7 +131,7 @@ function ServiceCardsFallback() {
         repoUrl={REPOSITORY_URLS.mf_ai_service}
       />
       <ComponentCard
-        id="about-mf-engine"
+        id="about-mf-ai-engine"
         title="Engine"
         name="mf_ai_engine"
         version={skeleton}

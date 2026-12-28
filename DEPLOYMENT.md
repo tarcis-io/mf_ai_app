@@ -98,7 +98,7 @@ gcloud run deploy mf-ai-app \
   --set-env-vars "AUTH_TRUST_HOST=true,MF_AI_SERVICE_URL=https://mf-ai-service-xxxxx.a.run.app"
 ```
 
-`--allow-unauthenticated` lets the public reach the app; MassFlow's own Google sign-in (not Cloud Run IAM) is what gates access.
+`--allow-unauthenticated` lets the public reach the app; MassFlow AI's own Google sign-in (not Cloud Run IAM) is what gates access.
 
 `MF_AI_SERVICE_URL` must be set on this **first** deploy — the app validates it at startup (see [Environment variables](#environment-variables)), so the container won't become healthy without it. Point it at your already-deployed `mf_ai_service` origin (it's independent of mf-ai-app's own URL). `AUTH_URL` is the one value that can't be known yet (it's mf-ai-app's own assigned origin); it's set next.
 

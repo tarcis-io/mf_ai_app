@@ -31,7 +31,7 @@ export const APP_URL = "https://massflowai.com";
 export const DEVELOPER_EMAIL = "t@rcis.io";
 
 /**
- * GitHub repository URLs for the three MassFlow components, keyed by name: this
+ * GitHub repository URLs for the three MassFlow AI components, keyed by name: this
  * frontend, the HTTP service it calls, and the engine the service wraps. Keyed
  * (not a list) so each About card can pull its own repo link directly.
  */

@@ -16,7 +16,7 @@ import {
  * branching here, so these assertions pin the two contracts that matter:
  *   1. `version`/`description` are sourced from `package.json` (so a version
  *      bump propagates everywhere) rather than hardcoded, and
- *   2. the repo map carries exactly the three MassFlow components the About
+ *   2. the repo map carries exactly the three MassFlow AI components the About
  *      page renders a link for.
  */
 describe("app-info", () => {
@@ -37,7 +37,7 @@ describe("app-info", () => {
     expect(DEVELOPER_EMAIL).toBe("t@rcis.io");
   });
 
-  it("maps exactly the three MassFlow component repositories to GitHub URLs", () => {
+  it("maps exactly the three MassFlow AI component repositories to GitHub URLs", () => {
     // The About page pulls each repo link by key, so the set must be exactly
     // these three (no more, no fewer) and each must be a GitHub URL.
     expect(Object.keys(REPOSITORY_URLS).sort()).toEqual([

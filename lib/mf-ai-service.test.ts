@@ -410,7 +410,7 @@ describe("listBatchFiles", () => {
 describe("getServiceInfo", () => {
   const INFO = {
     name: "mf_ai_service",
-    description: "MassFlow AI service: a FastAPI service exposing the MassFlow engine over HTTP.",
+    description: "MassFlow AI Service: a FastAPI service exposing the MassFlow AI Engine over HTTP.",
     version: "0.1.0",
     engine_version: "0.1.0",
   };
