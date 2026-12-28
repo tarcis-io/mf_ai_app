@@ -94,9 +94,11 @@ describe("listBatches", () => {
   });
 
   it("omits ?cursor on the first page (null/empty cursor)", async () => {
+    // A fresh Response per call: both calls read the body, and a body can only
+    // be read once.
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(pageResponse([]));
+      .mockImplementation(async () => pageResponse([]));
 
     await listBatches("user-123", { cursor: null });
     await listBatches("user-123", { cursor: "" });
