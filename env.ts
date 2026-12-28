@@ -80,7 +80,7 @@ const PRODUCTION_REQUIRED: EnvCheck[] = [
     validate: isNonEmpty,
     describe: () =>
       `AUTH_URL is required in production but missing or empty. Set it to the ` +
-      `deployed public origin (e.g. https://mf-app-xxxxx.a.run.app).`,
+      `deployed public origin (e.g. https://mf-ai-app-xxxxx.a.run.app).`,
   },
   {
     name: "AUTH_TRUST_HOST",

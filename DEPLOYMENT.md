@@ -16,15 +16,15 @@
 
 `mf_ai_app` validates these at server startup (`env.ts`, called from `auth.ts`). A missing or empty required variable throws immediately with a descriptive error instead of failing later at first sign-in. Validation is skipped during `next build` (secrets are injected at deploy, not build).
 
-| Variable             | Required                     | Description                                                                                                                                                                                                                                                                                                                      |
-| -------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `AUTH_SECRET`        | Always                       | Encrypts the session cookie / JWT. Generate with `npx auth secret`. Keep it secret.                                                                                                                                                                                                                                              |
-| `AUTH_GOOGLE_ID`     | Always¹                      | Google OAuth client ID.                                                                                                                                                                                                                                                                                                          |
-| `AUTH_GOOGLE_SECRET` | Always¹                      | Google OAuth client secret.                                                                                                                                                                                                                                                                                                      |
-| `AUTH_URL`           | **Production**               | The deployed public origin, e.g. `https://mf-app-xxxxx.a.run.app`. Used to build OAuth callback URLs behind a proxy. Not needed locally (inferred from `localhost`).                                                                                                                                                             |
-| `AUTH_TRUST_HOST`    | **Production**               | Must be `true`. Tells Auth.js to trust the `Host`/`X-Forwarded-Host` headers set by Cloud Run's proxy. Without it, Auth.js rejects requests with `UntrustedHost`. Note: a present-but-false value (`AUTH_TRUST_HOST=false` or `0`) is a hard startup failure, not a silent no-op — `env.ts` checks the value, not just presence. |
-| `MF_AI_SERVICE_URL`  | **Production**               | Base URL of `mf_ai_service`, called server-side for batch data (e.g. the home Batches card), e.g. `https://mf-ai-service-xxxxx.a.run.app`. Optional locally — if unset, the card shows an error state and the rest of the app works.                                                                                             |
-| `AUTH_DEV_LOGIN`     | Dev only (ignored in prod)   | Set to `true` to enable the one-click "Continue as dev user" login with no Google OAuth. Double-gated in `env.ts` (`NODE_ENV !== "production"` **and** this flag), so it can never activate in a deploy. When enabled, the two `AUTH_GOOGLE_*` vars are not required.                                                            |
+| Variable             | Required                   | Description                                                                                                                                                                                                                                                                                                                      |
+| -------------------- | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AUTH_SECRET`        | Always                     | Encrypts the session cookie / JWT. Generate with `npx auth secret`. Keep it secret.                                                                                                                                                                                                                                              |
+| `AUTH_GOOGLE_ID`     | Always¹                    | Google OAuth client ID.                                                                                                                                                                                                                                                                                                          |
+| `AUTH_GOOGLE_SECRET` | Always¹                    | Google OAuth client secret.                                                                                                                                                                                                                                                                                                      |
+| `AUTH_URL`           | **Production**             | The deployed public origin, e.g. `https://mf-ai-app-xxxxx.a.run.app`. Used to build OAuth callback URLs behind a proxy. Not needed locally (inferred from `localhost`).                                                                                                                                                          |
+| `AUTH_TRUST_HOST`    | **Production**             | Must be `true`. Tells Auth.js to trust the `Host`/`X-Forwarded-Host` headers set by Cloud Run's proxy. Without it, Auth.js rejects requests with `UntrustedHost`. Note: a present-but-false value (`AUTH_TRUST_HOST=false` or `0`) is a hard startup failure, not a silent no-op — `env.ts` checks the value, not just presence. |
+| `MF_AI_SERVICE_URL`  | **Production**             | Base URL of `mf_ai_service`, called server-side for batch data (e.g. the home Batches card), e.g. `https://mf-ai-service-xxxxx.a.run.app`. Optional locally — if unset, the card shows an error state and the rest of the app works.                                                                                             |
+| `AUTH_DEV_LOGIN`     | Dev only (ignored in prod) | Set to `true` to enable the one-click "Continue as dev user" login with no Google OAuth. Double-gated in `env.ts` (`NODE_ENV !== "production"` **and** this flag), so it can never activate in a deploy. When enabled, the two `AUTH_GOOGLE_*` vars are not required.                                                            |
 
 ¹ Required whenever Google is a usable sign-in provider — i.e. always, **except** in local development with `AUTH_DEV_LOGIN=true` (which can never be the case in production; see `AUTH_DEV_LOGIN` below). On Cloud Run, treat both as always required.
 
@@ -51,13 +51,13 @@ The `Dockerfile` is multi-stage: install deps → `pnpm build` → copy the stan
 Build locally:
 
 ```bash
-docker build -t mf-app:local .
+docker build -t mf-ai-app:local .
 ```
 
 Run it locally against your `.env.local`:
 
 ```bash
-docker run --rm -p 8080:8080 --env-file .env.local mf-app:local
+docker run --rm -p 8080:8080 --env-file .env.local mf-ai-app:local
 # open http://localhost:8080
 ```
 
@@ -85,11 +85,11 @@ Using Cloud Build + Artifact Registry (adjust region/repo to yours):
 ```bash
 REGION=us-central1
 REPO=us-central1-docker.pkg.dev/$(gcloud config get-value project)/containers
-IMAGE=$REPO/mf-app:latest
+IMAGE=$REPO/mf-ai-app:latest
 
 gcloud builds submit --tag "$IMAGE"
 
-gcloud run deploy mf-app \
+gcloud run deploy mf-ai-app \
   --image "$IMAGE" \
   --region "$REGION" \
   --allow-unauthenticated \
@@ -100,15 +100,15 @@ gcloud run deploy mf-app \
 
 `--allow-unauthenticated` lets the public reach the app; MassFlow's own Google sign-in (not Cloud Run IAM) is what gates access.
 
-`MF_AI_SERVICE_URL` must be set on this **first** deploy — the app validates it at startup (see [Environment variables](#environment-variables)), so the container won't become healthy without it. Point it at your already-deployed `mf_ai_service` origin (it's independent of mf-app's own URL). `AUTH_URL` is the one value that can't be known yet (it's mf-app's own assigned origin); it's set next.
+`MF_AI_SERVICE_URL` must be set on this **first** deploy — the app validates it at startup (see [Environment variables](#environment-variables)), so the container won't become healthy without it. Point it at your already-deployed `mf_ai_service` origin (it's independent of mf-ai-app's own URL). `AUTH_URL` is the one value that can't be known yet (it's mf-ai-app's own assigned origin); it's set next.
 
 ### 3. Set `AUTH_URL` to the assigned origin
 
 After the first deploy, read the service URL and set `AUTH_URL`:
 
 ```bash
-URL=$(gcloud run services describe mf-app --region "$REGION" --format='value(status.url)')
-gcloud run services update mf-app --region "$REGION" \
+URL=$(gcloud run services describe mf-ai-app --region "$REGION" --format='value(status.url)')
+gcloud run services update mf-ai-app --region "$REGION" \
   --set-env-vars "AUTH_URL=$URL,AUTH_TRUST_HOST=true,MF_AI_SERVICE_URL=https://mf-ai-service-xxxxx.a.run.app"
 ```
 
@@ -116,40 +116,40 @@ gcloud run services update mf-app --region "$REGION" \
 
 Then add `$URL/api/auth/callback/google` to the OAuth client's Authorized redirect URIs (step 2 of [Google OAuth setup](#google-oauth-setup)).
 
-### 4. Allow mf-app to call mf-ai-service (service-to-service auth)
+### 4. Allow mf-ai-app to call mf-ai-service (service-to-service auth)
 
 In production, `mf_ai_app` attaches a Google-signed **OIDC ID token** to every
 request it makes to `mf_ai_service` (audience = `MF_AI_SERVICE_URL`; see
 [Service-to-service authentication](#service-to-service-authentication) and
 `lib/mf-ai-service/auth-token.ts`). This lets `mf_ai_service` be deployed **privately** — without
-`--allow-unauthenticated` — and accept calls only from mf-app's service account.
+`--allow-unauthenticated` — and accept calls only from mf-ai-app's service account.
 
-Grant mf-app's runtime service account the **Cloud Run Invoker** role on the
-`mf-ai-service` service (replace the account with mf-app's actual runtime SA — by
+Grant mf-ai-app's runtime service account the **Cloud Run Invoker** role on the
+`mf-ai-service` service (replace the account with mf-ai-app's actual runtime SA — by
 default the project's Compute Engine default SA, or a dedicated one if you
 configured it):
 
 ```bash
-# mf-app's runtime service account (the identity its container runs as).
-MF_APP_SA="$(gcloud run services describe mf-app --region "$REGION" \
+# mf-ai-app's runtime service account (the identity its container runs as).
+MF_AI_APP_SA="$(gcloud run services describe mf-ai-app --region "$REGION" \
   --format='value(spec.template.spec.serviceAccountName)')"
 
 gcloud run services add-iam-policy-binding mf-ai-service \
   --region "$REGION" \
-  --member "serviceAccount:${MF_APP_SA}" \
+  --member "serviceAccount:${MF_AI_APP_SA}" \
   --role roles/run.invoker
 ```
 
 Notes:
 
-- The token's audience **must** be the URL mf-app calls — i.e. exactly
+- The token's audience **must** be the URL mf-ai-app calls — i.e. exactly
   `MF_AI_SERVICE_URL`. If `mf_ai_service` sits behind a custom domain, set
   `MF_AI_SERVICE_URL` to that same domain so the audience matches.
 - No credentials or keys are configured for this: on Cloud Run the token is
   minted from the metadata server for the attached service account. Locally the
-  token is skipped entirely (mf-app talks to an unauthenticated local
+  token is skipped entirely (mf-ai-app talks to an unauthenticated local
   `mf_ai_service`), so nothing extra is needed for `pnpm dev`.
-- If the binding is missing, mf-app's calls get a `403` from mf_ai_service's front
+- If the binding is missing, mf-ai-app's calls get a `403` from mf_ai_service's front
   end and the Batches card / About version show their error state.
 
 ### 5. Verify
@@ -157,7 +157,7 @@ Notes:
 - Visit the service URL → you should be redirected to `/login`.
 - "Continue with Google" → Google consent → back to `/`.
 - Confirm the response carries the security headers (`Content-Security-Policy`, `Strict-Transport-Security`, etc. — see [Security headers](#security-headers)).
-- The home **Batches** card and the **About** version load (not their error state) — this confirms mf-app's ID token is accepted by `mf_ai_service`.
+- The home **Batches** card and the **About** version load (not their error state) — this confirms mf-ai-app's ID token is accepted by `mf_ai_service`.
 
 ## Creating a batch (direct-to-storage uploads)
 
@@ -225,43 +225,43 @@ GET http://metadata.google.internal/computeMetadata/v1/instance/service-accounts
 Metadata-Flavor: Google
 ```
 
-which returns a token for mf-app's attached service account with the **audience**
+which returns a token for mf-ai-app's attached service account with the **audience**
 set to `MF_AI_SERVICE_URL` (`format=full` also requests the service-account
-email/project claims). mf-app caches the token until shortly before it expires,
+email/project claims). mf-ai-app caches the token until shortly before it expires,
 and attaches it as `Authorization: Bearer <token>`; Cloud Run's front end
 validates it before the request ever reaches `mf_ai_service`. (See
 `lib/mf-ai-service/auth-token.ts`.)
 
-This is distinct from the per-user `X-User-Id` header mf-app also sends: the ID
-token authenticates **the mf-app service** to Cloud Run, while `X-User-Id`
+This is distinct from the per-user `X-User-Id` header mf-ai-app also sends: the ID
+token authenticates **the mf-ai-app service** to Cloud Run, while `X-User-Id`
 identifies **the end user** (the Google `sub`) to mf_ai_service's own logic. Both
 travel on the same request.
 
 Operational requirements:
 
-- Deploy `mf_ai_service` privately (no `--allow-unauthenticated`) and grant mf-app's
+- Deploy `mf_ai_service` privately (no `--allow-unauthenticated`) and grant mf-ai-app's
   runtime service account `roles/run.invoker` on it — see
-  [step 4](#4-allow-mf-app-to-call-mf-ai-service-service-to-service-auth) above.
-- Keep `MF_AI_SERVICE_URL` equal to the host mf-app actually calls, because that
+  [step 4](#4-allow-mf-ai-app-to-call-mf-ai-service-service-to-service-auth) above.
+- Keep `MF_AI_SERVICE_URL` equal to the host mf-ai-app actually calls, because that
   value **is** the token audience; an audience mismatch is rejected.
 - **Local dev needs none of this.** The token is minted only when
-  `NODE_ENV=production` (which the Docker image sets); locally mf-app talks to an
+  `NODE_ENV=production` (which the Docker image sets); locally mf-ai-app talks to an
   unauthenticated `mf_ai_service`, so no Google credentials are required. If the
-  token can't be obtained in production, mf-app fails the call loudly (logged
+  token can't be obtained in production, mf-ai-app fails the call loudly (logged
   server-side) rather than sending an unauthenticated request.
 
 ## Troubleshooting
 
-| Symptom                                                                                                              | Likely cause                                                                               | Fix                                                                                                                                                                                                                                           |
-| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `UntrustedHost` error on sign-in.                                                                                    | `AUTH_TRUST_HOST` not set.                                                                 | Set `AUTH_TRUST_HOST=true`.                                                                                                                                                                                                                   |
-| `redirect_uri_mismatch` from Google.                                                                                 | Callback URI not registered / `AUTH_URL` wrong.                                            | Register `https://<origin>/api/auth/callback/google`; set `AUTH_URL` to the exact origin.                                                                                                                                                     |
-| Container crashes on startup with "Missing required environment variable(s)".                                        | A required secret/env is absent.                                                           | Provide the listed variables (see [Environment variables](#environment-variables)).                                                                                                                                                           |
-| Batches card / About version show their error state in prod; `mf_ai_service` logs a `401`/`403`.                     | mf-app's service account lacks the Invoker role, or the token audience ≠ the called host.  | Grant `roles/run.invoker` on `mf-ai-service` to mf-app's runtime SA ([step 4](#4-allow-mf-app-to-call-mf-ai-service-service-to-service-auth)); ensure `MF_AI_SERVICE_URL` is exactly the host mf-app calls (it's the token audience).         |
-| Prod logs show "Failed to obtain a Google ID token for mf_ai_service".                                               | The metadata server is unreachable or the runtime SA can't mint ID tokens.                 | Confirm the service runs on Cloud Run with a service account attached; mf-app mints the token from the metadata server (see [Service-to-service authentication](#service-to-service-authentication)).                                         |
-| Blank page / scripts blocked, console shows `script-src` CSP violations.                                             | `'unsafe-inline'` was removed from `script-src`.                                           | Restore `script-src 'self' 'unsafe-inline'` in `lib/content-security-policy.ts`. Next emits inline streaming scripts that a static CSP can't nonce or hash-list, so this is required by design here — see the comment in that file.           |
-| `form-action` CSP violation on "Continue with Google".                                                               | Google's OAuth origin isn't allowed.                                                       | Keep `https://accounts.google.com` in the `form-action` directive in `lib/content-security-policy.ts` (alongside `'self'`).                                                                                                                   |
-| Styles missing / page renders unstyled, console shows `style-src` CSP violations.                                    | `'unsafe-inline'` was removed from `style-src`.                                            | Restore `style-src 'self' 'unsafe-inline'` in `lib/content-security-policy.ts`. Next/React inject inline styles, so this is required by design — don't "tighten" it.                                                                          |
-| Batch creation stalls at "Uploading…"; console shows a `connect-src` CSP violation.                                  | `https://storage.googleapis.com` was dropped from `connect-src`.                           | Restore `connect-src 'self' https://storage.googleapis.com` in `lib/content-security-policy.ts`; the browser uploads batch files directly to signed Cloud Storage URLs (see [Creating a batch](#creating-a-batch-direct-to-storage-uploads)). |
-| Batch creation fails at "Creating batch…" or "Finishing up…"; `mf_ai_service` errors signing URLs or on `/complete`. | mf_ai_service's service account can't sign upload URLs, or a file didn't finish uploading. | Confirm mf_ai_service's SA can sign Storage URLs (its deployment guide); the dialog's "Try again" retries from where it stopped.                                                                                                              |
-| Upload fails immediately; console shows `No 'Access-Control-Allow-Origin' header` / blocked by CORS policy           | The Storage bucket has no CORS rule for the app's origin.                                  | Add a bucket CORS rule allowing `PUT` from the app origin — see [Bucket CORS](#bucket-cors-required). CORS is on the bucket, not the signed URL.                                                                                              |
+| Symptom                                                                                                              | Likely cause                                                                               | Fix                                                                                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `UntrustedHost` error on sign-in.                                                                                    | `AUTH_TRUST_HOST` not set.                                                                 | Set `AUTH_TRUST_HOST=true`.                                                                                                                                                                                                                       |
+| `redirect_uri_mismatch` from Google.                                                                                 | Callback URI not registered / `AUTH_URL` wrong.                                            | Register `https://<origin>/api/auth/callback/google`; set `AUTH_URL` to the exact origin.                                                                                                                                                         |
+| Container crashes on startup with "Missing required environment variable(s)".                                        | A required secret/env is absent.                                                           | Provide the listed variables (see [Environment variables](#environment-variables)).                                                                                                                                                               |
+| Batches card / About version show their error state in prod; `mf_ai_service` logs a `401`/`403`.                     | mf-ai-app's service account lacks the Invoker role, or the token audience ≠ the called host.  | Grant `roles/run.invoker` on `mf-ai-service` to mf-ai-app's runtime SA ([step 4](#4-allow-mf-ai-app-to-call-mf-ai-service-service-to-service-auth)); ensure `MF_AI_SERVICE_URL` is exactly the host mf-ai-app calls (it's the token audience). |
+| Prod logs show "Failed to obtain a Google ID token for mf_ai_service".                                               | The metadata server is unreachable or the runtime SA can't mint ID tokens.                 | Confirm the service runs on Cloud Run with a service account attached; mf-ai-app mints the token from the metadata server (see [Service-to-service authentication](#service-to-service-authentication)).                                          |
+| Blank page / scripts blocked, console shows `script-src` CSP violations.                                             | `'unsafe-inline'` was removed from `script-src`.                                           | Restore `script-src 'self' 'unsafe-inline'` in `lib/content-security-policy.ts`. Next emits inline streaming scripts that a static CSP can't nonce or hash-list, so this is required by design here — see the comment in that file.               |
+| `form-action` CSP violation on "Continue with Google".                                                               | Google's OAuth origin isn't allowed.                                                       | Keep `https://accounts.google.com` in the `form-action` directive in `lib/content-security-policy.ts` (alongside `'self'`).                                                                                                                       |
+| Styles missing / page renders unstyled, console shows `style-src` CSP violations.                                    | `'unsafe-inline'` was removed from `style-src`.                                            | Restore `style-src 'self' 'unsafe-inline'` in `lib/content-security-policy.ts`. Next/React inject inline styles, so this is required by design — don't "tighten" it.                                                                              |
+| Batch creation stalls at "Uploading…"; console shows a `connect-src` CSP violation.                                  | `https://storage.googleapis.com` was dropped from `connect-src`.                           | Restore `connect-src 'self' https://storage.googleapis.com` in `lib/content-security-policy.ts`; the browser uploads batch files directly to signed Cloud Storage URLs (see [Creating a batch](#creating-a-batch-direct-to-storage-uploads)).     |
+| Batch creation fails at "Creating batch…" or "Finishing up…"; `mf_ai_service` errors signing URLs or on `/complete`. | mf_ai_service's service account can't sign upload URLs, or a file didn't finish uploading. | Confirm mf_ai_service's SA can sign Storage URLs (its deployment guide); the dialog's "Try again" retries from where it stopped.                                                                                                                  |
+| Upload fails immediately; console shows `No 'Access-Control-Allow-Origin' header` / blocked by CORS policy           | The Storage bucket has no CORS rule for the app's origin.                                  | Add a bucket CORS rule allowing `PUT` from the app origin — see [Bucket CORS](#bucket-cors-required). CORS is on the bucket, not the signed URL.                                                                                                  |
