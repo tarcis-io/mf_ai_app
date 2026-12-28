@@ -3,7 +3,8 @@
  * for the full API contract). Server-only — it reads `MF_AI_SERVICE_URL` and sends
  * the per-user header, so importing it into a Client Component would leak both
  * to the browser. `mf_ai_service` has no counts endpoint, so callers derive totals
- * from `listBatches` + `summarizeBatches`.
+ * from `listAllBatches` + `summarizeBatches` (`GET /batches` is cursor-paginated;
+ * `listBatches` fetches one page, `listAllBatches` follows the cursor to the end).
  *
  * This is the module's public face: a barrel over the split parts, so callers
  * keep importing from `@/lib/mf-ai-service`. Internals stay in their own files —

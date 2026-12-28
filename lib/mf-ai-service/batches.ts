@@ -15,10 +15,13 @@ import {
 import {
   BATCH_FILE_FIELDS,
   BATCH_STATUSES,
+  DEFAULT_BATCH_PAGE_SIZE,
+  MAX_BATCH_PAGE_SIZE,
   type AbundanceConfig,
   type Batch,
   type BatchCreation,
   type BatchFilename,
+  type BatchPage,
   type BatchStatus,
   type BatchSummary,
 } from "./types";
@@ -57,12 +60,90 @@ async function parseBatchResponse(
 }
 
 /**
- * List the batches owned by `userId`, newest first, via
- * `GET {MF_AI_SERVICE_URL}/batches`. Additionally throws if the body isn't a JSON
- * array of batch objects.
+ * Clamp a caller-supplied page size to what `GET /batches` accepts: a positive
+ * integer no larger than {@link MAX_BATCH_PAGE_SIZE}. An omitted, non-finite, or
+ * out-of-range value falls back to {@link DEFAULT_BATCH_PAGE_SIZE} rather than
+ * reaching the wire as an invalid `?limit=` the service would reject.
  */
-export async function listBatches(userId: string): Promise<Batch[]> {
-  const response = await mfFetch("/batches", { userId, headers: ACCEPT_JSON });
+function clampPageSize(limit: number | undefined): number {
+  if (limit === undefined) return DEFAULT_BATCH_PAGE_SIZE;
+  const floored = Math.floor(limit);
+  if (!Number.isFinite(floored) || floored < 1) return DEFAULT_BATCH_PAGE_SIZE;
+  return Math.min(floored, MAX_BATCH_PAGE_SIZE);
+}
+
+/**
+ * Narrow + convert a parsed `GET /batches` body — the `{ batches, next_cursor }`
+ * envelope — to a {@link BatchPage}. Throws (not filters) on a wrong shape so a
+ * 2xx that isn't a real page (proxy HTML, an error envelope, a partial payload)
+ * fails diagnosably instead of flowing through to the UI as if it were batches.
+ * The messages keep the historic "non-array"/"non-batch element" wording so the
+ * cause is obvious in logs even though the array is now nested under `batches`.
+ */
+function parseBatchPage(body: unknown): BatchPage {
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    throw new Error(
+      `mf_ai_service GET /batches returned a non-object body (got ${
+        Array.isArray(body) ? "array" : typeof body
+      })`,
+    );
+  }
+  const record = body as Record<string, unknown>;
+
+  const batches = record.batches;
+  if (!Array.isArray(batches)) {
+    throw new Error(
+      `mf_ai_service GET /batches returned a non-array "batches" field (got ${typeof batches})`,
+    );
+  }
+  // Throw (not filter) on a wrong element so it's a failure, not a silent undercount.
+  if (!batches.every(isBatch)) {
+    throw new Error(
+      'mf_ai_service GET /batches returned a "batches" array with a non-batch element',
+    );
+  }
+
+  // Treat a missing `next_cursor` as "last page" (null); reject any other
+  // non-string so a malformed token can't be sent back as the next `?cursor=`.
+  const rawCursor = record.next_cursor;
+  if (rawCursor !== undefined && rawCursor !== null && typeof rawCursor !== "string") {
+    throw new Error(
+      `mf_ai_service GET /batches returned a "next_cursor" that is neither a string nor null (got ${typeof rawCursor})`,
+    );
+  }
+
+  return { batches, nextCursor: typeof rawCursor === "string" ? rawCursor : null };
+}
+
+/**
+ * Fetch ONE page of the batches owned by `userId`, newest first, via
+ * `GET {MF_AI_SERVICE_URL}/batches?limit=&cursor=` (cursor-paginated).
+ *
+ *   - `limit`  — how many to return; clamped to [1, {@link MAX_BATCH_PAGE_SIZE}],
+ *                defaulting to {@link DEFAULT_BATCH_PAGE_SIZE} (100). Always sent,
+ *                so the page size is explicit regardless of the service default.
+ *   - `cursor` — the previous page's {@link BatchPage.nextCursor}; omitted for
+ *                the first page (and omitted when `null`/empty).
+ *
+ * Returns the page's batches plus `nextCursor` (`null` on the last page).
+ * Cursor-based rather than offset-based, so deep paging stays cheap. Throws on a
+ * non-2xx and on a body that isn't the `{ batches, next_cursor }` envelope (see
+ * {@link parseBatchPage}). For the whole set in one call, see {@link listAllBatches}.
+ */
+export async function listBatches(
+  userId: string,
+  options: { limit?: number; cursor?: string | null } = {},
+): Promise<BatchPage> {
+  const query = new URLSearchParams({ limit: String(clampPageSize(options.limit)) });
+  // Opaque token — only sent when we actually have one (first page omits it).
+  if (options.cursor) {
+    query.set("cursor", options.cursor);
+  }
+
+  const response = await mfFetch(`/batches?${query.toString()}`, {
+    userId,
+    headers: ACCEPT_JSON,
+  });
 
   if (!response.ok) {
     throw new Error(
@@ -70,23 +151,41 @@ export async function listBatches(userId: string): Promise<Batch[]> {
     );
   }
 
-  // Guard the body shape so a 2xx that isn't a batch array (e.g. proxy HTML, or
-  // an error-envelope list) fails diagnosably instead of flowing through to
-  // `summarizeBatches` as if it were batches.
-  const body: unknown = await response.json();
-  if (!Array.isArray(body)) {
-    throw new Error(
-      `mf_ai_service GET /batches returned a non-array body (got ${typeof body})`,
-    );
-  }
-  // Throw (not filter) on a wrong element so it's a failure, not a silent undercount.
-  if (!body.every(isBatch)) {
-    throw new Error(
-      "mf_ai_service GET /batches returned an array with a non-batch element",
-    );
+  return parseBatchPage(await response.json());
+}
+
+/**
+ * Fetch EVERY batch owned by `userId` by following `GET /batches`' cursor to the
+ * end, concatenating the pages (newest first). For callers that need the full
+ * set rather than one page — the home summary derives its total and per-status
+ * counts from this, since mf_ai_service has no counts endpoint. Requests
+ * {@link MAX_BATCH_PAGE_SIZE} per page to minimize round-trips, and caps the page
+ * count as a safety valve so a backend that never clears `next_cursor` can't
+ * loop forever (it throws instead, surfacing as the card's error state).
+ */
+export async function listAllBatches(userId: string): Promise<Batch[]> {
+  // 500/page × 10_000 pages is far beyond any real account; the cap only exists
+  // to turn a misbehaving (never-null) cursor into a bounded failure.
+  const MAX_PAGES = 10_000;
+
+  const all: Batch[] = [];
+  let cursor: string | null = null;
+
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const result: BatchPage = await listBatches(userId, {
+      limit: MAX_BATCH_PAGE_SIZE,
+      cursor,
+    });
+    all.push(...result.batches);
+    if (result.nextCursor === null) {
+      return all;
+    }
+    cursor = result.nextCursor;
   }
 
-  return body;
+  throw new Error(
+    `mf_ai_service GET /batches did not terminate after ${MAX_PAGES} pages (next_cursor never cleared)`,
+  );
 }
 
 /**

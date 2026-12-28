@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useId, useMemo, useState } from "react";
 
+import { loadMoreBatchesAction } from "@/app/batches/actions";
 import { StatusBadge } from "@/components/batches/status-badge";
 import DeleteBatchDialog from "@/components/batches/delete-dialog";
 import EditBatchDialog, {
@@ -12,63 +13,123 @@ import StatusFilterSelect, {
   STATUS_FILTER_ALL,
   type StatusFilterValue,
 } from "@/components/batches/status-filter";
-import { type BatchStatus } from "@/lib/mf-ai-service";
+import { type BatchListItem } from "@/lib/batches/list-items";
 
-/**
- * One row's data: a projection of `Batch` carrying only what a row renders, plus
- * `createdLabel` — the date formatted on the server (see `BatchesListCard`) so
- * it's deterministic and can't cause a hydration mismatch. Raw ISO `created` is
- * kept for the `<time dateTime>` value.
- */
-export interface BatchListItem {
-  id: string;
-  name: string;
-  status: BatchStatus;
-  /** Raw ISO timestamp from mf_ai_service, e.g. `2026-01-15T09:30:00Z`. */
-  created: string;
-  /** Server-formatted display date, e.g. `15 Jan 2026`. */
-  createdLabel: string;
-}
+// Re-exported so existing importers (e.g. `BatchesListCard`, tests) can keep
+// importing the row type from the list component. The type itself lives in
+// `@/lib/batches/list-items` alongside the server-side projection that builds it.
+export type { BatchListItem };
 
 interface BatchesListProps {
-  /** The user's batches, sorted newest-first by the server. The list preserves this order; filtering never reorders. */
+  /**
+   * The FIRST page of the user's batches, sorted newest-first by the server. The
+   * list renders these immediately and appends further pages (via "Load more")
+   * below them; filtering never reorders.
+   */
   batches: BatchListItem[];
+  /**
+   * Opaque cursor for the next page, or `null` when this is the last (or only)
+   * page — then no "Load more" button shows. Optional (defaults to `null`) so a
+   * caller rendering a single, complete list can omit it.
+   */
+  nextCursor?: string | null;
 }
 
 /**
  * Interactive list of the user's batches with two filters: a live
  * case-insensitive name filter and a status select (`All statuses` + the five
- * states). Both are local state — nothing hits the URL and no refetch happens;
- * the server hands down the full sorted list once and filtering is client-side.
+ * states). Both are local state — nothing hits the URL; filtering is
+ * client-side over whatever pages have been loaded so far.
  *
- * A Client Component owning the filter state. The data fetch stays on the server
- * (see `BatchesListCard`) so the `mf_ai_service` base URL and `X-User-Id` header
- * never reach the browser. Empty states are contextual: no batches at all vs.
- * none matching the filters.
+ * A Client Component owning the filter state and the loaded pages. The data
+ * fetch stays on the server (the first page in `BatchesListCard`, each further
+ * page in the `loadMoreBatchesAction` Server Action) so the `mf_ai_service` base
+ * URL and `X-User-Id` header never reach the browser. "Load more" appends the
+ * next page of 100; the name/status filters apply to whatever has been loaded.
+ * Empty states are contextual: no batches at all vs. none matching the filters.
  */
-export default function BatchesList({ batches }: BatchesListProps) {
+export default function BatchesList({
+  batches,
+  nextCursor = null,
+}: BatchesListProps) {
   const [nameQuery, setNameQuery] = useState("");
   const [status, setStatus] = useState<StatusFilterValue>(STATUS_FILTER_ALL);
+
+  // The accumulated rows (first page + every page pulled via "Load more") and
+  // the cursor for the next page (`null` once there are no more).
+  const [items, setItems] = useState<BatchListItem[]>(batches);
+  const [cursor, setCursor] = useState<string | null>(nextCursor);
+  const [loadingMore, setLoadingMore] = useState(false);
+  // A failed "Load more" shows inline without discarding the rows already shown.
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+
+  // Re-sync when the server hands down a NEW first page — e.g. after a
+  // create/rename/delete revalidates `/batches`, or on navigation back here.
+  // `batches` keeps a stable identity across this component's own re-renders
+  // (filter typing, paging), so this only fires on a genuinely new server page;
+  // when it does, reset the accumulated rows + cursor to that fresh page (the
+  // React "adjust state on prop change during render" pattern). Filters are left
+  // untouched, so the user's name/status selection survives a mutation.
+  const [renderedFirstPage, setRenderedFirstPage] = useState(batches);
+  if (renderedFirstPage !== batches) {
+    setRenderedFirstPage(batches);
+    setItems(batches);
+    setCursor(nextCursor);
+    setLoadMoreError(null);
+  }
 
   // Generated ids so the component can appear more than once per page without
   // colliding label/control associations.
   const nameFilterId = useId();
   const statusFilterId = useId();
 
+  const handleLoadMore = useCallback(async () => {
+    // Guard against a double-fire (e.g. a second click before the first
+    // resolves) and against calling with no cursor.
+    if (cursor === null || loadingMore) return;
+    setLoadingMore(true);
+    setLoadMoreError(null);
+    try {
+      const result = await loadMoreBatchesAction(cursor);
+      if (result.ok) {
+        // De-dupe by id: if a batch was created between pages, the newest-first
+        // window can shift and repeat one — appending blind would duplicate a
+        // React key. Keep the already-shown row and drop the repeat.
+        setItems((prev) => {
+          const seen = new Set(prev.map((item) => item.id));
+          return [...prev, ...result.items.filter((item) => !seen.has(item.id))];
+        });
+        setCursor(result.nextCursor);
+      } else {
+        setLoadMoreError(result.error);
+      }
+    } catch {
+      // A thrown action (network/transport) — degrade to the same inline message.
+      setLoadMoreError("Couldn't load more batches. Please try again.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [cursor, loadingMore]);
+
   const filtered = useMemo(() => {
     const needle = nameQuery.trim().toLowerCase();
-    return batches.filter((batch) => {
+    return items.filter((batch) => {
       const matchesName =
         needle === "" || batch.name.toLowerCase().includes(needle);
       const matchesStatus =
         status === STATUS_FILTER_ALL || batch.status === status;
       return matchesName && matchesStatus;
     });
-  }, [batches, nameQuery, status]);
+  }, [items, nameQuery, status]);
 
   // "No batches yet" reads differently from "nothing matches your filters", so
   // the empty state branches on whether any batches exist at all.
-  const hasNoBatches = batches.length === 0;
+  const hasNoBatches = items.length === 0;
+
+  // Whether a further page exists to pull. The button sits below the list (and
+  // its empty states) so it's reachable even while a filter hides every loaded
+  // row — the next page may contain matches.
+  const hasMore = cursor !== null;
 
   // Which batch each row-action dialog targets (id + name is all edit/delete need).
   const [editing, setEditing] = useState<EditableBatch | null>(null);
@@ -173,6 +234,29 @@ export default function BatchesList({ batches }: BatchesListProps) {
             </li>
           ))}
         </ul>
+      )}
+
+      {/* "Load more" — shown only while another page exists. Sits below the
+          results (and empty states) so it stays reachable even when a filter
+          hides every currently-loaded row. A failed load shows an inline
+          message and the rows already on screen stay put. */}
+      {hasMore && (
+        <div className="flex flex-col items-center gap-2">
+          {loadMoreError !== null && (
+            <p role="alert" className="text-sm text-danger-strong">
+              {loadMoreError}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleLoadMore}
+            disabled={loadingMore}
+            aria-busy={loadingMore}
+            className="inline-flex h-10 items-center justify-center rounded-lg border border-foreground/15 bg-background px-4 text-sm font-medium text-foreground outline-none transition-colors hover:border-foreground/25 hover:bg-foreground/[.03] focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none"
+          >
+            {loadingMore ? "Loading…" : "Load more"}
+          </button>
+        </div>
       )}
 
       {/* Row-action dialogs, controlled by the state above. `onDone` just clears

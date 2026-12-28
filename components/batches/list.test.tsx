@@ -6,13 +6,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // so importing the list here doesn't spin up the Auth.js runtime. These tests
 // cover the list's own rendering/filtering + that the row actions open the
 // right dialog; the actions' behavior is covered in app/batches/actions.test.ts.
-const { renameBatchAction, deleteBatchAction } = vi.hoisted(() => ({
-  renameBatchAction: vi.fn(),
-  deleteBatchAction: vi.fn(),
-}));
+const { renameBatchAction, deleteBatchAction, loadMoreBatchesAction } =
+  vi.hoisted(() => ({
+    renameBatchAction: vi.fn(),
+    deleteBatchAction: vi.fn(),
+    loadMoreBatchesAction: vi.fn(),
+  }));
 vi.mock("@/app/batches/actions", () => ({
   renameBatchAction,
   deleteBatchAction,
+  loadMoreBatchesAction,
 }));
 
 import { STATUS_COLORS } from "./status-badge";
@@ -54,6 +57,7 @@ function names() {
 beforeEach(() => {
   renameBatchAction.mockReset();
   deleteBatchAction.mockReset();
+  loadMoreBatchesAction.mockReset();
 });
 
 describe("BatchesList", () => {
@@ -411,6 +415,199 @@ describe("BatchesList", () => {
 
       const dialog = screen.getByRole("dialog", { name: "Edit batch" });
       expect(within(dialog).getByLabelText("Name")).toHaveValue("Second");
+    });
+  });
+
+  describe("load more pagination", () => {
+    const loadMoreButton = () =>
+      screen.getByRole("button", { name: /load more/i });
+
+    it("shows a 'Load more' button only when a next cursor exists", () => {
+      const { rerender } = render(
+        <BatchesList batches={[makeItem({ name: "Alpha" })]} nextCursor="c1" />,
+      );
+      expect(loadMoreButton()).toBeInTheDocument();
+
+      // No cursor (last/only page) → no button.
+      rerender(
+        <BatchesList batches={[makeItem({ name: "Alpha" })]} nextCursor={null} />,
+      );
+      expect(screen.queryByRole("button", { name: /load more/i })).toBeNull();
+    });
+
+    it("defaults to no button when nextCursor is omitted", () => {
+      render(<BatchesList batches={[makeItem({ name: "Alpha" })]} />);
+      expect(screen.queryByRole("button", { name: /load more/i })).toBeNull();
+    });
+
+    it("fetches the next page by cursor and appends it, then hides the button on the last page", async () => {
+      loadMoreBatchesAction.mockResolvedValue({
+        ok: true,
+        items: [makeItem({ id: "p2", name: "Page Two" })],
+        nextCursor: null,
+      });
+
+      render(
+        <BatchesList
+          batches={[makeItem({ id: "p1", name: "Page One" })]}
+          nextCursor="cursor-1"
+        />,
+      );
+
+      fireEvent.click(loadMoreButton());
+
+      // The appended row shows up, below the first page.
+      expect(await screen.findByText("Page Two")).toBeInTheDocument();
+      expect(names()).toEqual(["Page One", "Page Two"]);
+      // Called with the page's cursor…
+      expect(loadMoreBatchesAction).toHaveBeenCalledWith("cursor-1");
+      // …and with next_cursor now null, the button is gone.
+      expect(screen.queryByRole("button", { name: /load more/i })).toBeNull();
+    });
+
+    it("advances the cursor across successive loads", async () => {
+      loadMoreBatchesAction
+        .mockResolvedValueOnce({
+          ok: true,
+          items: [makeItem({ id: "p2", name: "Page Two" })],
+          nextCursor: "cursor-2",
+        })
+        .mockResolvedValueOnce({
+          ok: true,
+          items: [makeItem({ id: "p3", name: "Page Three" })],
+          nextCursor: null,
+        });
+
+      render(
+        <BatchesList
+          batches={[makeItem({ id: "p1", name: "Page One" })]}
+          nextCursor="cursor-1"
+        />,
+      );
+
+      fireEvent.click(loadMoreButton());
+      expect(await screen.findByText("Page Two")).toBeInTheDocument();
+
+      fireEvent.click(loadMoreButton());
+      expect(await screen.findByText("Page Three")).toBeInTheDocument();
+
+      expect(loadMoreBatchesAction).toHaveBeenNthCalledWith(1, "cursor-1");
+      expect(loadMoreBatchesAction).toHaveBeenNthCalledWith(2, "cursor-2");
+    });
+
+    it("de-dupes a batch that reappears across pages (stable React keys)", async () => {
+      // A batch created between fetches can shift the newest-first window and
+      // repeat; the list keeps the already-shown row and drops the duplicate.
+      loadMoreBatchesAction.mockResolvedValue({
+        ok: true,
+        items: [
+          makeItem({ id: "dup", name: "Repeat" }),
+          makeItem({ id: "new", name: "Fresh" }),
+        ],
+        nextCursor: null,
+      });
+
+      render(
+        <BatchesList
+          batches={[makeItem({ id: "dup", name: "Repeat" })]}
+          nextCursor="cursor-1"
+        />,
+      );
+
+      fireEvent.click(loadMoreButton());
+
+      expect(await screen.findByText("Fresh")).toBeInTheDocument();
+      expect(screen.getAllByText("Repeat")).toHaveLength(1);
+      expect(rows()).toHaveLength(2);
+    });
+
+    it("keeps the rows and shows an inline error when a load fails", async () => {
+      loadMoreBatchesAction.mockResolvedValue({
+        ok: false,
+        error: "Couldn't load more batches. Please try again.",
+      });
+
+      render(
+        <BatchesList
+          batches={[makeItem({ name: "Page One" })]}
+          nextCursor="cursor-1"
+        />,
+      );
+
+      fireEvent.click(loadMoreButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        /couldn't load more batches/i,
+      );
+      // The already-loaded row is untouched and the button stays (retryable).
+      expect(screen.getByText("Page One")).toBeInTheDocument();
+      expect(loadMoreButton()).toBeInTheDocument();
+    });
+
+    it("disables the button while a load is in flight", async () => {
+      let resolveAction!: (value: {
+        ok: true;
+        items: BatchListItem[];
+        nextCursor: string | null;
+      }) => void;
+      loadMoreBatchesAction.mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            resolveAction = resolve;
+          }),
+      );
+
+      render(
+        <BatchesList
+          batches={[makeItem({ id: "p1", name: "Page One" })]}
+          nextCursor="cursor-1"
+        />,
+      );
+
+      fireEvent.click(loadMoreButton());
+
+      // While pending: the button is disabled and shows a loading label.
+      const button = screen.getByRole("button", { name: /loading/i });
+      expect(button).toBeDisabled();
+
+      // Resolve, and the appended row lands (settling state under act).
+      resolveAction({
+        ok: true,
+        items: [makeItem({ id: "p2", name: "Page Two" })],
+        nextCursor: null,
+      });
+      expect(await screen.findByText("Page Two")).toBeInTheDocument();
+    });
+
+    it("resets to the fresh first page when the server sends new props (e.g. after a mutation)", async () => {
+      loadMoreBatchesAction.mockResolvedValue({
+        ok: true,
+        items: [makeItem({ id: "p2", name: "Page Two" })],
+        nextCursor: null,
+      });
+
+      const { rerender } = render(
+        <BatchesList
+          batches={[makeItem({ id: "p1", name: "Page One" })]}
+          nextCursor="cursor-1"
+        />,
+      );
+
+      // Load page two so the list holds accumulated rows…
+      fireEvent.click(loadMoreButton());
+      expect(await screen.findByText("Page Two")).toBeInTheDocument();
+
+      // …then the server revalidates and hands down a NEW first page (new array
+      // identity): the list resets to it, dropping the stale accumulated rows.
+      rerender(
+        <BatchesList
+          batches={[makeItem({ id: "x", name: "After Delete" })]}
+          nextCursor={null}
+        />,
+      );
+
+      expect(names()).toEqual(["After Delete"]);
+      expect(screen.queryByText("Page Two")).toBeNull();
     });
   });
 });

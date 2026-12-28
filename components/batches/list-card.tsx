@@ -1,42 +1,23 @@
 import Card from "@/components/ui/card";
 import BatchesCardError from "@/components/batches/summary-card-error";
 import BatchesIcon from "@/components/ui/icons/batches";
-import BatchesList, { type BatchListItem } from "@/components/batches/list";
+import BatchesList from "@/components/batches/list";
 import NewBatchDialog from "@/components/batches/new-dialog";
-import { formatBatchDate } from "@/lib/format/batch-date";
-import { type Batch } from "@/lib/mf-ai-service";
-import { loadUserBatches } from "@/lib/batches/user-batches";
-
-/**
- * Sort newest-first by `created`, then project each `Batch` to the
- * {@link BatchListItem} the list renders (adding the server-formatted date
- * label via {@link formatBatchDate}). Sorting server-side means the client list
- * only filters, never reorders. Compares parsed timestamps (not
- * lexicographically) so a validly but differently formatted timestamp still
- * sorts right. Sorts a copy, not the input.
- */
-function toSortedItems(batches: Batch[]): BatchListItem[] {
-  return [...batches]
-    .sort((a, b) => Date.parse(b.created) - Date.parse(a.created))
-    .map((batch) => ({
-      id: batch.id,
-      name: batch.name,
-      status: batch.status,
-      created: batch.created,
-      createdLabel: formatBatchDate(batch.created),
-    }));
-}
+import { toBatchListItems } from "@/lib/batches/list-items";
+import { DEFAULT_BATCH_PAGE_SIZE } from "@/lib/mf-ai-service";
+import { loadUserBatchesPage } from "@/lib/batches/user-batches";
 
 /**
  * Card for the Batches page: the user's batches as a filterable (name + status)
- * list, newest first.
+ * list, newest first, loaded a page at a time (see `BatchesList`'s "Load more").
  *
  * A Server Component mirroring `BatchesCard`: it reads the session and fetches
- * via `loadUserBatches` (so the base URL and `X-User-Id` header stay off the
- * browser), sorts + formats here, and hands the finished list to the
- * `BatchesList` Client Component. On failure it renders its own error state (not
- * throwing to `app/error.tsx`), so a backend hiccup degrades just this card.
- * Fetches per-user, uncached data, so the page wraps it in `<Suspense>` for PPR.
+ * the FIRST page via `loadUserBatchesPage` (so the base URL and `X-User-Id`
+ * header stay off the browser), formats here, and hands the page plus its
+ * `nextCursor` to the `BatchesList` Client Component, which fetches further
+ * pages on demand. On failure it renders its own error state (not throwing to
+ * `app/error.tsx`), so a backend hiccup degrades just this card. Fetches
+ * per-user, uncached data, so the page wraps it in `<Suspense>` for PPR.
  */
 export default async function BatchesListCard() {
   return (
@@ -53,12 +34,19 @@ export default async function BatchesListCard() {
   );
 }
 
-/** Fetch + sort the batches; session read, fetch, and error handling live in `loadUserBatches`. */
+/** Fetch the first page + format it; session read, fetch, and error handling live in `loadUserBatchesPage`. */
 async function BatchesListContent() {
-  const result = await loadUserBatches("BatchesListCard");
+  const result = await loadUserBatchesPage("BatchesListCard", {
+    limit: DEFAULT_BATCH_PAGE_SIZE,
+  });
   if ("error" in result) {
     return <BatchesCardError />;
   }
 
-  return <BatchesList batches={toSortedItems(result.batches)} />;
+  return (
+    <BatchesList
+      batches={toBatchListItems(result.batches)}
+      nextCursor={result.nextCursor}
+    />
+  );
 }

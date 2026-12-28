@@ -4,11 +4,17 @@ import { revalidatePath } from "next/cache";
 
 import { auth } from "@/auth";
 import {
+  toBatchListItems,
+  type BatchListItem,
+} from "@/lib/batches/list-items";
+import { loadUserBatchesPage } from "@/lib/batches/user-batches";
+import {
   BatchIncompleteError,
   BatchNotFoundError,
   completeBatch,
   createBatch,
   deleteBatch,
+  DEFAULT_BATCH_PAGE_SIZE,
   DuplicateBatchNameError,
   MAX_BATCH_NAME_LENGTH,
   renameBatch,
@@ -50,6 +56,18 @@ export type BatchActionFailure = {
 export type CreateBatchResult =
   | { ok: true; batchId: string; uploadUrls: BatchCreation["uploadUrls"] }
   | BatchActionFailure;
+
+/**
+ * What {@link loadMoreBatchesAction} returns to the client list: on success the
+ * next page's rows (already projected + date-formatted server-side, so the
+ * client only renders) and the `nextCursor` to continue from (`null` on the last
+ * page); on failure a message the list shows inline without discarding the rows
+ * already loaded. An `ok` discriminated union, matching the batch mutation
+ * actions, so the client branches once.
+ */
+export type LoadMoreBatchesResult =
+  | { ok: true; items: BatchListItem[]; nextCursor: string | null }
+  | { ok: false; error: string };
 
 /**
  * Revalidate every page whose render depends on batch data after a mutation:
@@ -210,6 +228,34 @@ export async function completeBatchAction(
 
   revalidateBatchViews();
   return { ok: true };
+}
+
+/**
+ * Fetch the next page of the user's batches for the `/batches` list's "Load
+ * more" button. `cursor` is the current page's `nextCursor` (the opaque token
+ * from the previous {@link loadMoreBatchesAction} call, or the first page the
+ * `BatchesListCard` rendered). Runs server-side so the `mf_ai_service` base URL
+ * and `X-User-Id` stay off the browser, and so `createdLabel` is formatted on
+ * the server (same as the first page) — no client date formatting, no hydration
+ * drift. Returns {@link DEFAULT_BATCH_PAGE_SIZE} (100) rows at a time plus the
+ * next cursor; on failure, a generic message the list shows without dropping the
+ * rows already on screen. Does NOT revalidate — paging is a pure read.
+ */
+export async function loadMoreBatchesAction(
+  cursor: string,
+): Promise<LoadMoreBatchesResult> {
+  const result = await loadUserBatchesPage("loadMoreBatchesAction", {
+    cursor,
+    limit: DEFAULT_BATCH_PAGE_SIZE,
+  });
+  if ("error" in result) {
+    return { ok: false, error: "Couldn't load more batches. Please try again." };
+  }
+  return {
+    ok: true,
+    items: toBatchListItems(result.batches),
+    nextCursor: result.nextCursor,
+  };
 }
 
 /**

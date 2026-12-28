@@ -23,18 +23,34 @@ import {
   completeBatch,
   createBatch,
   deleteBatch,
+  DEFAULT_BATCH_PAGE_SIZE,
   DuplicateBatchNameError,
   fetchResultsWorkbook,
   getBatch,
   getServiceInfo,
+  listAllBatches,
   listBatches,
   listBatchFiles,
+  MAX_BATCH_PAGE_SIZE,
   renameBatch,
   RESULTS_FILENAME,
   summarizeBatches,
   type Batch,
 } from "./mf-ai-service";
 import { makeBatch } from "@/test/factories";
+
+/** A `GET /batches` page body (the `{ batches, next_cursor }` wire envelope). */
+function pageBody(batches: Batch[], nextCursor: string | null = null): string {
+  return JSON.stringify({ batches, next_cursor: nextCursor });
+}
+
+/** A 200 response carrying a `GET /batches` page body. */
+function pageResponse(batches: Batch[], nextCursor: string | null = null): Response {
+  return new Response(pageBody(batches, nextCursor), {
+    status: 200,
+    headers: { "Content-Type": "application/json" },
+  });
+}
 
 describe("listBatches", () => {
   beforeEach(() => {
@@ -46,19 +62,65 @@ describe("listBatches", () => {
     vi.restoreAllMocks();
   });
 
-  it("GETs {MF_AI_SERVICE_URL}/batches with the X-User-Id header, uncached", async () => {
+  it("GETs {MF_AI_SERVICE_URL}/batches with the default limit, X-User-Id header, uncached", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response("[]", { status: 200 }));
+      .mockResolvedValue(pageResponse([]));
 
     await listBatches("google-sub-123");
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-ai-service.massflow.ai/batches");
+    // `limit` is always sent (defaulting to 100); no cursor on the first page.
+    expect(url).toBe(
+      `https://mf-ai-service.massflow.ai/batches?limit=${DEFAULT_BATCH_PAGE_SIZE}`,
+    );
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
     // Per-user, live data: must not be cached across requests.
     expect(init?.cache).toBe("no-store");
+  });
+
+  it("sends ?limit and ?cursor when both are given (for a later page)", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(pageResponse([]));
+
+    await listBatches("user-123", { limit: 250, cursor: "eyJvZmZzZXQiOjF9" });
+
+    const url = new URL(fetchMock.mock.calls[0]![0] as string);
+    expect(url.pathname).toBe("/batches");
+    expect(url.searchParams.get("limit")).toBe("250");
+    expect(url.searchParams.get("cursor")).toBe("eyJvZmZzZXQiOjF9");
+  });
+
+  it("omits ?cursor on the first page (null/empty cursor)", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(pageResponse([]));
+
+    await listBatches("user-123", { cursor: null });
+    await listBatches("user-123", { cursor: "" });
+
+    for (const call of fetchMock.mock.calls) {
+      expect(new URL(call[0] as string).searchParams.has("cursor")).toBe(false);
+    }
+  });
+
+  it.each([
+    [1000, MAX_BATCH_PAGE_SIZE, "above the max → clamped to the max"],
+    [0, DEFAULT_BATCH_PAGE_SIZE, "below 1 → falls back to the default"],
+    [-5, DEFAULT_BATCH_PAGE_SIZE, "negative → falls back to the default"],
+    [Number.NaN, DEFAULT_BATCH_PAGE_SIZE, "NaN → falls back to the default"],
+  ])("clamps an invalid limit (%s %s)", async (limit, expected) => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(pageResponse([]));
+
+    await listBatches("user-123", { limit });
+
+    expect(new URL(fetchMock.mock.calls[0]![0] as string).searchParams.get("limit")).toBe(
+      String(expected),
+    );
   });
 
   it.each([
@@ -70,20 +132,39 @@ describe("listBatches", () => {
       vi.stubEnv("MF_AI_SERVICE_URL", base);
       const fetchMock = vi
         .spyOn(globalThis, "fetch")
-        .mockResolvedValue(new Response("[]", { status: 200 }));
+        .mockResolvedValue(pageResponse([]));
 
       await listBatches("user-123");
 
       expect(fetchMock.mock.calls[0]![0]).toBe(
-        "https://mf-ai-service.massflow.ai/batches",
+        `https://mf-ai-service.massflow.ai/batches?limit=${DEFAULT_BATCH_PAGE_SIZE}`,
       );
     },
   );
 
-  it("returns the parsed batch list on success", async () => {
+  it("returns the parsed page (batches + nextCursor) on success", async () => {
     const batches = [makeBatch(), makeBatch({ id: "other", status: "error" })];
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(pageResponse(batches, "eyJ…"));
+
+    const result = await listBatches("user-123");
+
+    expect(result.batches).toHaveLength(2);
+    expect(result.batches[1]!.status).toBe("error");
+    expect(result.nextCursor).toBe("eyJ…");
+  });
+
+  it("maps a null next_cursor to nextCursor: null (the last page)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(pageResponse([makeBatch()], null));
+
+    const result = await listBatches("user-123");
+
+    expect(result.nextCursor).toBeNull();
+  });
+
+  it("treats a missing next_cursor as the last page (nextCursor: null)", async () => {
+    // Body with `batches` but no `next_cursor` key at all.
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify(batches), {
+      new Response(JSON.stringify({ batches: [makeBatch()] }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
@@ -91,8 +172,8 @@ describe("listBatches", () => {
 
     const result = await listBatches("user-123");
 
-    expect(result).toHaveLength(2);
-    expect(result[1]!.status).toBe("error");
+    expect(result.nextCursor).toBeNull();
+    expect(result.batches).toHaveLength(1);
   });
 
   it("throws on a non-2xx response (so the caller can show an error state)", async () => {
@@ -106,7 +187,7 @@ describe("listBatches", () => {
   it("caps the request with an abort signal (so a hung backend doesn't stall)", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response("[]", { status: 200 }));
+      .mockResolvedValue(pageResponse([]));
 
     await listBatches("user-123");
 
@@ -165,32 +246,54 @@ describe("listBatches", () => {
     await expect(listBatches("user-123")).rejects.toThrow(/fetch failed/);
   });
 
-  it("throws when the body is valid JSON but not an array", async () => {
-    // A 2xx with an object body (e.g. an error envelope) must not flow through
-    // to summarizeBatches as if it were a batch list.
+  it("throws when the body is a bare array (the old, pre-pagination shape)", async () => {
+    // Before pagination the endpoint returned a bare array; now it's an
+    // envelope. A bare array must fail diagnosably, not be mistaken for a page.
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify({ detail: "nope" }), {
+      new Response(JSON.stringify([makeBatch()]), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
     );
 
-    await expect(listBatches("user-123")).rejects.toThrow(/non-array/);
+    await expect(listBatches("user-123")).rejects.toThrow(/non-object body \(got array\)/);
   });
 
-  it("throws when the array contains a non-batch element", async () => {
-    // A 2xx JSON array whose elements aren't batch objects (e.g. an error
-    // envelope list, or a partial payload missing id/status) must not flow
-    // through to summarizeBatches/the UI as if it were batches. Element shape is
-    // validated, not just that the body is an array.
+  it('throws when the "batches" field is missing or not an array', async () => {
+    // A 2xx whose envelope lacks a `batches` array (e.g. an error envelope) must
+    // not flow through to the UI as if it were a page.
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
-      new Response(JSON.stringify([makeBatch(), { detail: "nope" }]), {
+      new Response(JSON.stringify({ detail: "nope", next_cursor: null }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       }),
+    );
+
+    await expect(listBatches("user-123")).rejects.toThrow(/non-array "batches" field/);
+  });
+
+  it('throws when the "batches" array contains a non-batch element', async () => {
+    // A `batches` array whose elements aren't batch objects (e.g. a partial
+    // payload missing id/status) must not flow through to the UI as if it were
+    // batches. Element shape is validated, not just that `batches` is an array.
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      pageResponse([makeBatch(), { detail: "nope" } as unknown as Batch]),
     );
 
     await expect(listBatches("user-123")).rejects.toThrow(/non-batch element/);
+  });
+
+  it("throws when next_cursor is neither a string nor null", async () => {
+    // A malformed cursor (e.g. a number) must not be echoed back as the next
+    // ?cursor=; fail fast instead.
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ batches: [], next_cursor: 42 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(listBatches("user-123")).rejects.toThrow(/next_cursor/);
   });
 
   it("throws when the body isn't valid JSON (e.g. an HTML error page)", async () => {
@@ -211,6 +314,85 @@ describe("listBatches", () => {
     await expect(listBatches("user-123")).rejects.toThrow(/MF_AI_SERVICE_URL/);
     // We never attempt the request without a base URL.
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("listAllBatches", () => {
+  beforeEach(() => {
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  it("returns a single page's batches when there's no next cursor", async () => {
+    const batches = [makeBatch(), makeBatch({ id: "b2" })];
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(pageResponse(batches, null));
+
+    const result = await listAllBatches("user-123");
+
+    expect(result).toHaveLength(2);
+    // One page, one request (no cursor to follow).
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("requests the max page size (fewest round-trips)", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(pageResponse([makeBatch()], null));
+
+    await listAllBatches("user-123");
+
+    expect(
+      new URL(fetchMock.mock.calls[0]![0] as string).searchParams.get("limit"),
+    ).toBe(String(MAX_BATCH_PAGE_SIZE));
+  });
+
+  it("follows next_cursor across pages and concatenates them (newest first preserved)", async () => {
+    const page1 = [makeBatch({ id: "a" }), makeBatch({ id: "b" })];
+    const page2 = [makeBatch({ id: "c" }), makeBatch({ id: "d" })];
+    const page3 = [makeBatch({ id: "e" })];
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(pageResponse(page1, "cursor-1"))
+      .mockResolvedValueOnce(pageResponse(page2, "cursor-2"))
+      .mockResolvedValueOnce(pageResponse(page3, null));
+
+    const result = await listAllBatches("user-123");
+
+    expect(result.map((b) => b.id)).toEqual(["a", "b", "c", "d", "e"]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    // The first request omits ?cursor; each later one carries the prior page's.
+    expect(new URL(fetchMock.mock.calls[0]![0] as string).searchParams.has("cursor")).toBe(false);
+    expect(new URL(fetchMock.mock.calls[1]![0] as string).searchParams.get("cursor")).toBe("cursor-1");
+    expect(new URL(fetchMock.mock.calls[2]![0] as string).searchParams.get("cursor")).toBe("cursor-2");
+  });
+
+  it("passes the X-User-Id through on every page", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(pageResponse([makeBatch()], "cursor-1"))
+      .mockResolvedValueOnce(pageResponse([makeBatch({ id: "b2" })], null));
+
+    await listAllBatches("google-sub-xyz");
+
+    for (const call of fetchMock.mock.calls) {
+      expect(new Headers(call[1]?.headers).get("X-User-Id")).toBe("google-sub-xyz");
+    }
+  });
+
+  it("propagates a page failure (so the caller degrades to an error state)", async () => {
+    vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(pageResponse([makeBatch()], "cursor-1"))
+      .mockResolvedValueOnce(
+        new Response("boom", { status: 500, statusText: "Internal Server Error" }),
+      );
+
+    await expect(listAllBatches("user-123")).rejects.toThrow(/500/);
   });
 });
 
@@ -1171,7 +1353,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
    */
   function stubFetch(
     token: string | (() => string),
-    serviceResponse: () => Response = () => new Response("[]", { status: 200 }),
+    serviceResponse: () => Response = () => pageResponse([]),
   ) {
     return vi
       .spyOn(globalThis, "fetch")
@@ -1205,7 +1387,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
 
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(new Response("[]", { status: 200 }));
+      .mockResolvedValue(pageResponse([]));
 
     await listBatches("user-123");
 
@@ -1466,7 +1648,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
           await tokenGate; // stay pending until released
           return new Response(token, { status: 200 });
         }
-        return new Response("[]", { status: 200 });
+        return pageResponse([]);
       });
 
     // Fire two calls concurrently while the metadata request is still pending.

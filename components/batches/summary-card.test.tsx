@@ -7,18 +7,18 @@ import { makeBatch } from "@/test/factories";
 // Both are stubbed here so the test drives the card's rendering directly,
 // without the Auth.js runtime or a real network call. (The client's own
 // behavior is covered in `lib/mf-ai-service.test.ts`.)
-const { auth, listBatches } = vi.hoisted(() => ({
+const { auth, listAllBatches } = vi.hoisted(() => ({
   auth: vi.fn(),
-  listBatches: vi.fn(),
+  listAllBatches: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth }));
 
 // Keep the real `summarizeBatches` + `BATCH_STATUSES` (pure helpers worth
-// exercising through the card); only `listBatches` is stubbed.
+// exercising through the card); only `listAllBatches` is stubbed.
 vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
-  return { ...actual, listBatches };
+  return { ...actual, listAllBatches };
 });
 
 // next/link's real click handler hands off to the App Router, which isn't wired
@@ -38,7 +38,7 @@ async function renderCard() {
 
 beforeEach(() => {
   auth.mockResolvedValue({ user: { id: "user-123" } });
-  listBatches.mockReset();
+  listAllBatches.mockReset();
 });
 
 afterEach(() => {
@@ -46,17 +46,17 @@ afterEach(() => {
 });
 
 describe("BatchesCard", () => {
-  it("passes the session user id through to listBatches (the X-User-Id)", async () => {
+  it("passes the session user id through to listAllBatches (the X-User-Id)", async () => {
     auth.mockResolvedValue({ user: { id: "google-sub-xyz" } });
-    listBatches.mockResolvedValue([]);
+    listAllBatches.mockResolvedValue([]);
 
     await renderCard();
 
-    expect(listBatches).toHaveBeenCalledWith("google-sub-xyz");
+    expect(listAllBatches).toHaveBeenCalledWith("google-sub-xyz");
   });
 
   it("shows the total and a breakdown of all five statuses", async () => {
-    listBatches.mockResolvedValue([
+    listAllBatches.mockResolvedValue([
       makeBatch({ status: "created" }),
       makeBatch({ status: "created" }),
       makeBatch({ status: "processing" }),
@@ -92,7 +92,7 @@ describe("BatchesCard", () => {
   });
 
   it("uses the singular 'batch' when the total is exactly one", async () => {
-    listBatches.mockResolvedValue([makeBatch({ status: "created" })]);
+    listAllBatches.mockResolvedValue([makeBatch({ status: "created" })]);
 
     await renderCard();
 
@@ -103,7 +103,7 @@ describe("BatchesCard", () => {
     // The card renders the shared error body for any failed load. The specific
     // failure branches (service throws, missing session) are covered once in
     // `lib/user-batches.test.ts`; here we only assert the card's own rendering.
-    listBatches.mockRejectedValue(new Error("mf_ai_service GET /batches failed: 500"));
+    listAllBatches.mockRejectedValue(new Error("mf_ai_service GET /batches failed: 500"));
 
     await renderCard();
 
@@ -115,7 +115,7 @@ describe("BatchesCard", () => {
   });
 
   it("renders the batches icon in the card title", async () => {
-    listBatches.mockResolvedValue([]);
+    listAllBatches.mockResolvedValue([]);
 
     await renderCard();
 
@@ -129,7 +129,7 @@ describe("BatchesCard", () => {
   });
 
   it("renders a colored indicator dot for every status", async () => {
-    listBatches.mockResolvedValue([makeBatch({ status: "created" })]);
+    listAllBatches.mockResolvedValue([makeBatch({ status: "created" })]);
 
     await renderCard();
 
@@ -149,7 +149,7 @@ describe("BatchesCard", () => {
   });
 
   it("links to the full batches page from the card", async () => {
-    listBatches.mockResolvedValue([]);
+    listAllBatches.mockResolvedValue([]);
 
     await renderCard();
 
@@ -160,7 +160,7 @@ describe("BatchesCard", () => {
   it("keeps the batches link available even in the error state", async () => {
     // The link lives in the card shell (shared by both states), so a failed
     // load still offers a way through to the full page.
-    listBatches.mockRejectedValue(new Error("boom"));
+    listAllBatches.mockRejectedValue(new Error("boom"));
 
     await renderCard();
 

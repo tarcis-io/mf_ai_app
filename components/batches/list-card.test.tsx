@@ -21,6 +21,7 @@ vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
   return { ...actual, listBatches };
 });
 
+import { DEFAULT_BATCH_PAGE_SIZE } from "@/lib/mf-ai-service";
 import BatchesListCard from "./list-card";
 
 /** Render the async Server Component by awaiting its resolved tree. */
@@ -47,24 +48,30 @@ afterEach(() => {
 });
 
 describe("BatchesListCard", () => {
-  it("passes the session user id through to listBatches (the X-User-Id)", async () => {
+  it("passes the session user id + default page size through to listBatches (the X-User-Id)", async () => {
     auth.mockResolvedValue({ user: { id: "google-sub-xyz" } });
-    listBatches.mockResolvedValue([]);
+    listBatches.mockResolvedValue({ batches: [], nextCursor: null });
 
     await renderCard();
 
-    expect(listBatches).toHaveBeenCalledWith("google-sub-xyz");
+    // The first page: the signed-in user + the default limit (100). No cursor.
+    expect(listBatches).toHaveBeenCalledWith("google-sub-xyz", {
+      limit: DEFAULT_BATCH_PAGE_SIZE,
+    });
   });
 
   it("renders the batches, newest first, regardless of the service's order", async () => {
     // Deliberately out of order from the service; the card must sort by created
     // descending before handing the list to the client component. Distinct ids
     // so the rendered list's React keys (keyed by id) don't collide.
-    listBatches.mockResolvedValue([
-      makeBatch({ id: "m", name: "Middle", created: "2026-02-10T00:00:00Z" }),
-      makeBatch({ id: "o", name: "Oldest", created: "2026-01-01T00:00:00Z" }),
-      makeBatch({ id: "n", name: "Newest", created: "2026-03-20T00:00:00Z" }),
-    ]);
+    listBatches.mockResolvedValue({
+      batches: [
+        makeBatch({ id: "m", name: "Middle", created: "2026-02-10T00:00:00Z" }),
+        makeBatch({ id: "o", name: "Oldest", created: "2026-01-01T00:00:00Z" }),
+        makeBatch({ id: "n", name: "Newest", created: "2026-03-20T00:00:00Z" }),
+      ],
+      nextCursor: null,
+    });
 
     await renderCard();
 
@@ -72,9 +79,10 @@ describe("BatchesListCard", () => {
   });
 
   it("formats the created date (fixed locale + UTC) for display", async () => {
-    listBatches.mockResolvedValue([
-      makeBatch({ name: "Alpha", created: "2026-01-15T09:30:00Z" }),
-    ]);
+    listBatches.mockResolvedValue({
+      batches: [makeBatch({ name: "Alpha", created: "2026-01-15T09:30:00Z" })],
+      nextCursor: null,
+    });
 
     await renderCard();
 
@@ -84,8 +92,35 @@ describe("BatchesListCard", () => {
     expect(time).toHaveAttribute("dateTime", "2026-01-15T09:30:00Z");
   });
 
+  it("surfaces a 'Load more' button when the service reports another page", async () => {
+    // A non-null nextCursor from the first page must reach the client list so it
+    // can offer to fetch the next 100. (The button's own behavior is covered in
+    // list.test.tsx.)
+    listBatches.mockResolvedValue({
+      batches: [makeBatch({ name: "Alpha" })],
+      nextCursor: "eyJ…",
+    });
+
+    await renderCard();
+
+    expect(
+      screen.getByRole("button", { name: /load more/i }),
+    ).toBeInTheDocument();
+  });
+
+  it("omits the 'Load more' button on the last page (null cursor)", async () => {
+    listBatches.mockResolvedValue({
+      batches: [makeBatch({ name: "Alpha" })],
+      nextCursor: null,
+    });
+
+    await renderCard();
+
+    expect(screen.queryByRole("button", { name: /load more/i })).toBeNull();
+  });
+
   it("shows the empty state when the user has no batches", async () => {
-    listBatches.mockResolvedValue([]);
+    listBatches.mockResolvedValue({ batches: [], nextCursor: null });
 
     await renderCard();
 
@@ -106,7 +141,7 @@ describe("BatchesListCard", () => {
   });
 
   it("renders the batches icon in the card title", async () => {
-    listBatches.mockResolvedValue([]);
+    listBatches.mockResolvedValue({ batches: [], nextCursor: null });
 
     await renderCard();
 

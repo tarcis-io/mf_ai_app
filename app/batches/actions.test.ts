@@ -31,17 +31,30 @@ vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
   return { ...actual, createBatch, completeBatch, renameBatch, deleteBatch };
 });
 
+// loadMoreBatchesAction delegates the fetch to loadUserBatchesPage; stub that so
+// the test asserts the action's own shaping (cursor/limit passthrough, projecting
+// the page to list items, error mapping). Its own behavior is covered in
+// lib/batches/user-batches.test.ts. The real `toBatchListItems` stays (a pure
+// server projection worth exercising through the action).
+const { loadUserBatchesPage } = vi.hoisted(() => ({
+  loadUserBatchesPage: vi.fn(),
+}));
+vi.mock("@/lib/batches/user-batches", () => ({ loadUserBatchesPage }));
+
 import {
+  DEFAULT_BATCH_PAGE_SIZE,
   DuplicateBatchNameError,
   BatchIncompleteError,
   BatchNotFoundError,
   BATCH_FILE_FIELDS,
   MAX_BATCH_NAME_LENGTH,
 } from "@/lib/mf-ai-service";
+import { makeBatch } from "@/test/factories";
 import {
   completeBatchAction,
   createBatchAction,
   deleteBatchAction,
+  loadMoreBatchesAction,
   renameBatchAction,
 } from "./actions";
 
@@ -374,5 +387,61 @@ describe("deleteBatchAction", () => {
 
     expect(result.ok).toBe(false);
     expect(deleteBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("loadMoreBatchesAction", () => {
+  beforeEach(() => {
+    loadUserBatchesPage.mockReset();
+  });
+
+  it("fetches the next page by cursor (default page size) and returns projected items", async () => {
+    loadUserBatchesPage.mockResolvedValue({
+      batches: [makeBatch({ id: "b1", name: "Alpha", created: "2026-01-15T09:30:00Z" })],
+      nextCursor: "cursor-2",
+    });
+
+    const result = await loadMoreBatchesAction("cursor-1");
+
+    // Forwards the cursor and the default page size (100) to the loader.
+    expect(loadUserBatchesPage).toHaveBeenCalledWith("loadMoreBatchesAction", {
+      cursor: "cursor-1",
+      limit: DEFAULT_BATCH_PAGE_SIZE,
+    });
+    if (!result.ok) throw new Error("expected success");
+    expect(result.nextCursor).toBe("cursor-2");
+    expect(result.items).toHaveLength(1);
+    // Projected to a list item: the date is formatted server-side here.
+    expect(result.items[0]).toMatchObject({
+      id: "b1",
+      name: "Alpha",
+      createdLabel: "15 Jan 2026",
+    });
+  });
+
+  it("returns the items newest-first regardless of the page's order", async () => {
+    loadUserBatchesPage.mockResolvedValue({
+      batches: [
+        makeBatch({ id: "m", created: "2026-02-10T00:00:00Z" }),
+        makeBatch({ id: "o", created: "2026-01-01T00:00:00Z" }),
+        makeBatch({ id: "n", created: "2026-03-20T00:00:00Z" }),
+      ],
+      nextCursor: null,
+    });
+
+    const result = await loadMoreBatchesAction("cursor-1");
+
+    if (!result.ok) throw new Error("expected success");
+    expect(result.items.map((item) => item.id)).toEqual(["n", "m", "o"]);
+    expect(result.nextCursor).toBeNull();
+  });
+
+  it("maps a load failure to a generic error result (rows kept client-side)", async () => {
+    loadUserBatchesPage.mockResolvedValue({ error: true });
+
+    const result = await loadMoreBatchesAction("cursor-1");
+
+    const failure = expectFailure(result);
+    expect(failure.error).toMatch(/couldn't load more batches/i);
   });
 });

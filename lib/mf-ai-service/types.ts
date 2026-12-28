@@ -23,9 +23,9 @@ export const BATCH_STATUSES = [
 export type BatchStatus = (typeof BATCH_STATUSES)[number];
 
 /**
- * A batch as returned by `GET /batches` (mf_ai_service's `BatchResponse`). Only
- * the fields this app uses are typed; `error_message` is set only when
- * `status` is `"error"`.
+ * A batch as one element of `GET /batches`' `batches` array (mf_ai_service's
+ * `BatchResponse`). Only the fields this app uses are typed; `error_message` is
+ * set only when `status` is `"error"`.
  */
 export interface Batch {
   id: string;
@@ -34,6 +34,32 @@ export interface Batch {
   created: string;
   status: BatchStatus;
   error_message: string | null;
+}
+
+/**
+ * Default number of batches `GET /batches` returns when `?limit=` is omitted —
+ * mirrors mf_ai_service's own default and is the page size the `/batches` list
+ * loads at a time (and "load 100 more" each time the user asks). Kept here so the
+ * client, the loaders, and the "load more" action all agree on one number.
+ */
+export const DEFAULT_BATCH_PAGE_SIZE = 100;
+
+/**
+ * Largest `?limit=` mf_ai_service accepts for `GET /batches`. {@link listBatches}
+ * clamps to this, and {@link listAllBatches} requests it to page through an
+ * account in the fewest round-trips.
+ */
+export const MAX_BATCH_PAGE_SIZE = 500;
+
+/**
+ * One page of `GET /batches`: the batches (newest first) plus the opaque cursor
+ * to fetch the next page with (`?cursor=`), or `null` on the last page. The
+ * camelCase `nextCursor` is this app's shape; the wire field is `next_cursor`
+ * (see {@link listBatches}).
+ */
+export interface BatchPage {
+  batches: Batch[];
+  nextCursor: string | null;
 }
 
 /** A total plus a per-status count covering every `BatchStatus`. */

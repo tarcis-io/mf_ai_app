@@ -254,8 +254,12 @@ Google-signed ID token so `mf_ai_service` can run privately (see
 [Security](#security)). The full batch surface is wired up: the home page's
 **Batches** card shows the total plus a per-status breakdown, and the
 **/batches** page lists the signed-in user's batches (filterable by name and
-status) and lets them create a batch, rename, and delete. `mf_ai_service` has no
-counts endpoint, so the totals are derived from the list server-side. The
+status) and lets them create a batch, rename, and delete. `GET /batches` is
+cursor-paginated (`?limit=`, default 100 / max 500, and an opaque `?cursor=`,
+returning `{ batches, next_cursor }` newest first); the **/batches** list loads
+100 at a time, with a **Load more** button that follows `next_cursor` for the
+next 100. `mf_ai_service` has no counts endpoint, so the home card's totals are
+derived server-side by paging through the whole list (`listAllBatches`). The
 **About** page is a second consumer: it reads `GET /version` to display the
 running `mf_ai_service` and `mf_ai_engine` versions.
 
