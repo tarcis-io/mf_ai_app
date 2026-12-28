@@ -96,7 +96,7 @@ export async function ServiceCards() {
   return (
     <>
       <ComponentCard
-        id="about-mf-service"
+        id="about-mf-ai-service"
         title="Service"
         name="mf_ai_service"
         version={serviceVersion}
@@ -124,7 +124,7 @@ function ServiceCardsFallback() {
   return (
     <>
       <ComponentCard
-        id="about-mf-service"
+        id="about-mf-ai-service"
         title="Service"
         name="mf_ai_service"
         version={skeleton}

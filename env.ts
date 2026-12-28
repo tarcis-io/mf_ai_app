@@ -98,7 +98,7 @@ const PRODUCTION_REQUIRED: EnvCheck[] = [
     validate: isNonEmpty,
     describe: () =>
       `MF_AI_SERVICE_URL is required in production but missing or empty. Set it to ` +
-      `the base URL of mf_ai_service (e.g. https://mf-service-xxxxx.a.run.app); ` +
+      `the base URL of mf_ai_service (e.g. https://mf-ai-service-xxxxx.a.run.app); ` +
       `the app calls it server-side for batch data.`,
   },
 ];

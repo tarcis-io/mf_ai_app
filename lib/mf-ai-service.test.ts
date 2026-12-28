@@ -38,7 +38,7 @@ import { makeBatch } from "@/test/factories";
 
 describe("listBatches", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
 
   afterEach(() => {
@@ -55,15 +55,15 @@ describe("listBatches", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/batches");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
     // Per-user, live data: must not be cached across requests.
     expect(init?.cache).toBe("no-store");
   });
 
   it.each([
-    ["https://mf-service.massflow.ai/", "one trailing slash"],
-    ["https://mf-service.massflow.ai//", "several trailing slashes"],
+    ["https://mf-ai-service.massflow.ai/", "one trailing slash"],
+    ["https://mf-ai-service.massflow.ai//", "several trailing slashes"],
   ])(
     "strips trailing slashes on the base URL so the path doesn't double up (%s)",
     async (base) => {
@@ -75,7 +75,7 @@ describe("listBatches", () => {
       await listBatches("user-123");
 
       expect(fetchMock.mock.calls[0]![0]).toBe(
-        "https://mf-service.massflow.ai/batches",
+        "https://mf-ai-service.massflow.ai/batches",
       );
     },
   );
@@ -216,7 +216,7 @@ describe("listBatches", () => {
 
 describe("getBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -232,7 +232,7 @@ describe("getBatch", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/batches/batch-1");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches/batch-1");
     expect(init?.method ?? "GET").toBe("GET");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
     expect(init?.cache).toBe("no-store");
@@ -246,7 +246,7 @@ describe("getBatch", () => {
     await getBatch("user-123", "a/b c");
 
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      "https://mf-service.massflow.ai/batches/a%2Fb%20c",
+      "https://mf-ai-service.massflow.ai/batches/a%2Fb%20c",
     );
   });
 
@@ -324,7 +324,7 @@ describe("listBatchFiles", () => {
   ];
 
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -339,7 +339,7 @@ describe("listBatchFiles", () => {
     await listBatchFiles("google-sub-123", "batch-1");
 
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/batches/batch-1/files");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches/batch-1/files");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
     expect(init?.cache).toBe("no-store");
   });
@@ -352,7 +352,7 @@ describe("listBatchFiles", () => {
     await listBatchFiles("user-123", "a/b");
 
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      "https://mf-service.massflow.ai/batches/a%2Fb/files",
+      "https://mf-ai-service.massflow.ai/batches/a%2Fb/files",
     );
   });
 
@@ -416,7 +416,7 @@ describe("getServiceInfo", () => {
   };
 
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -433,7 +433,7 @@ describe("getServiceInfo", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/version");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/version");
     expect(init?.cache).toBe("no-store");
     // /version is service identity, not per-user — no X-User-Id header.
     expect(new Headers(init?.headers).get("X-User-Id")).toBeNull();
@@ -517,7 +517,7 @@ describe("fetchResultsWorkbook", () => {
   }
 
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -534,7 +534,7 @@ describe("fetchResultsWorkbook", () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
     expect(url).toBe(
-      `https://mf-service.massflow.ai/batches/batch-1/files/${RESULTS_FILENAME}`,
+      `https://mf-ai-service.massflow.ai/batches/batch-1/files/${RESULTS_FILENAME}`,
     );
     expect(RESULTS_FILENAME).toBe("massflowai.xlsx");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
@@ -570,7 +570,7 @@ describe("fetchResultsWorkbook", () => {
     await fetchResultsWorkbook("user-123", "a/b");
 
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      `https://mf-service.massflow.ai/batches/a%2Fb/files/${RESULTS_FILENAME}`,
+      `https://mf-ai-service.massflow.ai/batches/a%2Fb/files/${RESULTS_FILENAME}`,
     );
   });
 
@@ -698,7 +698,7 @@ function makeCreationResponse(overrides: Partial<Batch> = {}) {
 
 describe("createBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
 
   afterEach(() => {
@@ -717,7 +717,7 @@ describe("createBatch", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/batches");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches");
     expect(init?.method).toBe("POST");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
     expect(new Headers(init?.headers).get("Content-Type")).toBe(
@@ -861,7 +861,7 @@ describe("createBatch", () => {
 
 describe("completeBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -881,7 +881,7 @@ describe("completeBatch", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/batches/batch-1/complete");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches/batch-1/complete");
     expect(init?.method).toBe("POST");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
     expect(init?.cache).toBe("no-store");
@@ -899,7 +899,7 @@ describe("completeBatch", () => {
     await completeBatch("user-123", "a/b c");
 
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      "https://mf-service.massflow.ai/batches/a%2Fb%20c/complete",
+      "https://mf-ai-service.massflow.ai/batches/a%2Fb%20c/complete",
     );
   });
 
@@ -947,7 +947,7 @@ describe("completeBatch", () => {
 
 describe("renameBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -967,7 +967,7 @@ describe("renameBatch", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/batches/batch-1");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches/batch-1");
     expect(init?.method).toBe("PATCH");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
     expect(new Headers(init?.headers).get("Content-Type")).toBe(
@@ -984,7 +984,7 @@ describe("renameBatch", () => {
     await renameBatch("user-123", "a/b c", "Renamed");
 
     expect(fetchMock.mock.calls[0]![0]).toBe(
-      "https://mf-service.massflow.ai/batches/a%2Fb%20c",
+      "https://mf-ai-service.massflow.ai/batches/a%2Fb%20c",
     );
   });
 
@@ -1064,7 +1064,7 @@ describe("renameBatch", () => {
 
 describe("deleteBatch", () => {
   beforeEach(() => {
-    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+    vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -1080,7 +1080,7 @@ describe("deleteBatch", () => {
 
     expect(fetchMock).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0]!;
-    expect(url).toBe("https://mf-service.massflow.ai/batches/batch-1");
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches/batch-1");
     expect(init?.method).toBe("DELETE");
     expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
   });
@@ -1134,7 +1134,7 @@ describe("deleteBatch", () => {
 });
 
 describe("service-to-service auth (Google ID token via metadata server)", () => {
-  const BASE = "https://mf-service.massflow.ai";
+  const BASE = "https://mf-ai-service.massflow.ai";
   const METADATA_HOST = "metadata.google.internal";
 
   // The module caches tokens at module scope, so reset the registry and import a

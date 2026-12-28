@@ -29,7 +29,7 @@ function clearAll() {
 function setProductionExtras() {
   vi.stubEnv("AUTH_URL", "https://app.massflow.ai");
   vi.stubEnv("AUTH_TRUST_HOST", "true");
-  vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+  vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
 }
 
 function setSecrets() {
@@ -141,7 +141,7 @@ describe("validateEnv", () => {
       vi.stubEnv("NODE_ENV", "production");
       setSecrets();
       vi.stubEnv("AUTH_URL", "https://app.massflow.ai");
-      vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+      vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
       vi.stubEnv("AUTH_TRUST_HOST", value);
 
       expect(() => validateEnv(), `value: ${JSON.stringify(value)}`).not.toThrow();
@@ -239,7 +239,7 @@ describe("validateEnv", () => {
       // failing variable should appear as a problem line.
       setSecrets();
       vi.stubEnv("AUTH_URL", "https://app.massflow.ai");
-      vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-service.massflow.ai");
+      vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
       // AUTH_TRUST_HOST intentionally absent.
       const message = messageFrom();
 
