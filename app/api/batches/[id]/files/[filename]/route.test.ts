@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// The handler reads the session and calls mf-service's raw-Response fetcher.
+// The handler reads the session and calls mf-ai-service's raw-Response fetcher.
 // Stub both; keep BatchNotFoundError real for the instanceof branch. The real
 // streamDownload (pure) runs.
 const { auth, fetchBatchFile } = vi.hoisted(() => ({
@@ -8,12 +8,12 @@ const { auth, fetchBatchFile } = vi.hoisted(() => ({
   fetchBatchFile: vi.fn(),
 }));
 vi.mock("@/auth", () => ({ auth }));
-vi.mock("@/lib/mf-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/mf-service")>();
+vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
   return { ...actual, fetchBatchFile };
 });
 
-import { BatchNotFoundError } from "@/lib/mf-service";
+import { BatchNotFoundError } from "@/lib/mf-ai-service";
 import { GET } from "./route";
 
 const req = new Request("http://localhost/api/batches/b1/files/f.csv");

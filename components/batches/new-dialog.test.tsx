@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BATCH_FILE_FIELDS, MAX_BATCH_NAME_LENGTH, MAX_BATCH_UPLOAD_BYTES } from "@/lib/mf-service";
+import { BATCH_FILE_FIELDS, MAX_BATCH_NAME_LENGTH, MAX_BATCH_UPLOAD_BYTES } from "@/lib/mf-ai-service";
 
 // The form phase hands off to BatchCreateProgress, which runs the actual
 // create/upload/complete flow. Mock it so this suite stays focused on the

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The actions read the session via `auth()`, call the mf-service client, and
+// The actions read the session via `auth()`, call the mf-ai-service client, and
 // revalidate. Stub those so the test asserts each action's own orchestration
 // (session passthrough, result shaping, revalidation) without the Auth.js
 // runtime, a real network call, or Next's cache. The client's own behavior is
-// covered in `lib/mf-service.test.ts`.
+// covered in `lib/mf-ai-service.test.ts`.
 const {
   auth,
   createBatch,
@@ -26,8 +26,8 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 
 // Keep the real BATCH_FILE_FIELDS + error classes (the actions/tests read the
 // file list and do `instanceof` checks); stub only the network calls.
-vi.mock("@/lib/mf-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/mf-service")>();
+vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
   return { ...actual, createBatch, completeBatch, renameBatch, deleteBatch };
 });
 
@@ -37,7 +37,7 @@ import {
   BatchNotFoundError,
   BATCH_FILE_FIELDS,
   MAX_BATCH_NAME_LENGTH,
-} from "@/lib/mf-service";
+} from "@/lib/mf-ai-service";
 import {
   completeBatchAction,
   createBatchAction,

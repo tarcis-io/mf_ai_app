@@ -12,7 +12,7 @@ import {
   BATCH_FILE_FIELDS,
   type BatchFilename,
   type BatchFiles,
-} from "@/lib/mf-service";
+} from "@/lib/mf-ai-service";
 import { uploadToSignedUrl } from "@/lib/batches/upload-to-signed-url";
 
 /**

@@ -12,7 +12,7 @@ import StatusFilterSelect, {
   STATUS_FILTER_ALL,
   type StatusFilterValue,
 } from "@/components/batches/status-filter";
-import { type BatchStatus } from "@/lib/mf-service";
+import { type BatchStatus } from "@/lib/mf-ai-service";
 
 /**
  * One row's data: a projection of `Batch` carrying only what a row renders, plus

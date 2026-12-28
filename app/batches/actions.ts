@@ -13,7 +13,7 @@ import {
   MAX_BATCH_NAME_LENGTH,
   renameBatch,
   type BatchCreation,
-} from "@/lib/mf-service";
+} from "@/lib/mf-ai-service";
 
 /**
  * What the rename / delete / complete Server Actions return instead of throwing,

@@ -33,7 +33,7 @@ import {
   RESULTS_FILENAME,
   summarizeBatches,
   type Batch,
-} from "./mf-service";
+} from "./mf-ai-service";
 import { makeBatch } from "@/test/factories";
 
 describe("listBatches", () => {
@@ -1142,7 +1142,7 @@ describe("service-to-service auth (Google ID token via metadata server)", () => 
   // auth.test.ts.
   async function freshModule() {
     vi.resetModules();
-    return import("./mf-service");
+    return import("./mf-ai-service");
   }
 
   /** Build a (syntactically real) JWT whose `exp` is `secondsFromNow` ahead. */

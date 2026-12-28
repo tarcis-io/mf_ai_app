@@ -4,7 +4,7 @@ import BatchesIcon from "@/components/ui/icons/batches";
 import BatchesList, { type BatchListItem } from "@/components/batches/list";
 import NewBatchDialog from "@/components/batches/new-dialog";
 import { formatBatchDate } from "@/lib/format/batch-date";
-import { type Batch } from "@/lib/mf-service";
+import { type Batch } from "@/lib/mf-ai-service";
 import { loadUserBatches } from "@/lib/batches/user-batches";
 
 /**

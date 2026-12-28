@@ -1,7 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 
 import { auth } from "@/auth";
-import { listBatches, type Batch } from "@/lib/mf-service";
+import { listBatches, type Batch } from "@/lib/mf-ai-service";
 
 /**
  * Result of {@link loadUserBatches}: the user's batches, or an `error` flag when

@@ -24,7 +24,7 @@ import {
   getBatch,
   listBatchFiles,
   type Batch,
-} from "@/lib/mf-service";
+} from "@/lib/mf-ai-service";
 
 /**
  * `instant` is Next's route-segment config for the instant-navigation static

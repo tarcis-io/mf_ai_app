@@ -1,4 +1,4 @@
-import { BatchNotFoundError } from "@/lib/mf-service";
+import { BatchNotFoundError } from "@/lib/mf-ai-service";
 
 /**
  * Run a download Route Handler's shared body: fetch the upstream file/zip from

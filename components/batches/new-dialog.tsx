@@ -18,7 +18,7 @@ import {
   MAX_BATCH_UPLOAD_LABEL,
   type BatchFileKey,
   type BatchFiles,
-} from "@/lib/mf-service";
+} from "@/lib/mf-ai-service";
 
 /**
  * User-facing labels for the file inputs, keyed by {@link BatchFileKey} (the

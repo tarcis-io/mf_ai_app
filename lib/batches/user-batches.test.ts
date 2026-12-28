@@ -11,8 +11,8 @@ const { auth, listBatches } = vi.hoisted(() => ({
   listBatches: vi.fn(),
 }));
 vi.mock("@/auth", () => ({ auth }));
-vi.mock("@/lib/mf-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/mf-service")>();
+vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
   return { ...actual, listBatches };
 });
 

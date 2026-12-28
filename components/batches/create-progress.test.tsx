@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BATCH_FILE_FIELDS, type BatchFiles } from "@/lib/mf-service";
+import { BATCH_FILE_FIELDS, type BatchFiles } from "@/lib/mf-ai-service";
 
 // Mock the two Server Actions and the browser upload helper so the test drives
 // the three-step flow deterministically, without a network or the Auth.js

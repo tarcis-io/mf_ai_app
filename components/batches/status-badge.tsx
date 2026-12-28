@@ -1,4 +1,4 @@
-import type { BatchStatus } from "@/lib/mf-service";
+import type { BatchStatus } from "@/lib/mf-ai-service";
 
 /**
  * Shared presentation for a batch's {@link BatchStatus}: label, indicator color,

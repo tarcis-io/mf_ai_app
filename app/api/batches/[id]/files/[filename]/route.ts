@@ -1,12 +1,12 @@
 import { auth } from "@/auth";
-import { fetchBatchFile } from "@/lib/mf-service";
+import { fetchBatchFile } from "@/lib/mf-ai-service";
 import { handleDownload } from "@/lib/batches/download-proxy";
 
 /**
  * Download proxy for a single stored batch file.
  *
  * The browser can't call mf_ai_service directly — the `X-User-Id` and the
- * production OIDC token are server-only (see `@/lib/mf-service`). So the Files
+ * production OIDC token are server-only (see `@/lib/mf-ai-service`). So the Files
  * card links here; this handler attaches the auth, fetches the file, and streams
  * it back.
  *

@@ -3,10 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { makeBatch } from "@/test/factories";
 
-// The card reads the session via `auth()` and fetches via `@/lib/mf-service`.
+// The card reads the session via `auth()` and fetches via `@/lib/mf-ai-service`.
 // Both are stubbed here so the test drives the card's rendering directly,
 // without the Auth.js runtime or a real network call. (The client's own
-// behavior is covered in `lib/mf-service.test.ts`.)
+// behavior is covered in `lib/mf-ai-service.test.ts`.)
 const { auth, listBatches } = vi.hoisted(() => ({
   auth: vi.fn(),
   listBatches: vi.fn(),
@@ -16,8 +16,8 @@ vi.mock("@/auth", () => ({ auth }));
 
 // Keep the real `summarizeBatches` + `BATCH_STATUSES` (pure helpers worth
 // exercising through the card); only `listBatches` is stubbed.
-vi.mock("@/lib/mf-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/mf-service")>();
+vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
   return { ...actual, listBatches };
 });
 

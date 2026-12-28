@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { STATUS_COLORS, STATUS_LABELS } from "@/components/batches/status-badge";
-import { BATCH_STATUSES, type BatchStatus } from "@/lib/mf-service";
+import { BATCH_STATUSES, type BatchStatus } from "@/lib/mf-ai-service";
 
 /** Sentinel for the "all statuses" choice (no single color). */
 export const STATUS_FILTER_ALL = "all";

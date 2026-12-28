@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { BatchNotFoundError } from "@/lib/mf-service";
+import { BatchNotFoundError } from "@/lib/mf-ai-service";
 import { makeBatch } from "@/test/factories";
 
 // LoggedInTemplate is the shared shell (a client component using usePathname,
@@ -18,10 +18,10 @@ vi.mock("@/components/shell/logged-in-template", () => ({
   ),
 }));
 
-// The page reads the session via `auth()` and fetches via `@/lib/mf-service`.
+// The page reads the session via `auth()` and fetches via `@/lib/mf-ai-service`.
 // Stub both so the test drives rendering directly, without the Auth.js runtime
 // or a real network call (the client's fetch behavior is covered in
-// `lib/mf-service.test.ts`).
+// `lib/mf-ai-service.test.ts`).
 const { auth, getBatch, listBatchFiles, fetchResultsWorkbook, parseWorkbook } =
   vi.hoisted(() => ({
     auth: vi.fn(),
@@ -31,8 +31,8 @@ const { auth, getBatch, listBatchFiles, fetchResultsWorkbook, parseWorkbook } =
     parseWorkbook: vi.fn(),
   }));
 vi.mock("@/auth", () => ({ auth }));
-vi.mock("@/lib/mf-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/mf-service")>();
+vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
   return { ...actual, getBatch, listBatchFiles, fetchResultsWorkbook };
 });
 // The page opens the results workbook once, reading the first sheet for

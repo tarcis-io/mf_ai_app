@@ -1,6 +1,6 @@
 /**
  * Browser-side helper to PUT one file's bytes directly to a signed Cloud Storage
- * URL — step 2 of the batch create flow (see `@/lib/mf-service`). The bytes go
+ * URL — step 2 of the batch create flow (see `@/lib/mf-ai-service`). The bytes go
  * straight from the browser to Cloud Storage, never through mf_ai_app or mf_ai_service.
  *
  * Uses `XMLHttpRequest`, not `fetch`, for one reason: upload progress. `fetch`

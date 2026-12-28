@@ -1,5 +1,5 @@
 import { auth } from "@/auth";
-import { fetchBatchArchive } from "@/lib/mf-service";
+import { fetchBatchArchive } from "@/lib/mf-ai-service";
 import { handleDownload } from "@/lib/batches/download-proxy";
 
 /**

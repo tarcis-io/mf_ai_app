@@ -13,7 +13,7 @@ import {
   DEVELOPER_EMAIL,
   REPOSITORY_URLS,
 } from "@/lib/app-info";
-import { getServiceInfo, type ServiceInfo } from "@/lib/mf-service";
+import { getServiceInfo, type ServiceInfo } from "@/lib/mf-ai-service";
 
 export default function About() {
   return (

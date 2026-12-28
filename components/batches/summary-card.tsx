@@ -5,7 +5,7 @@ import Card from "@/components/ui/card";
 import BatchesCardError from "@/components/batches/summary-card-error";
 import BatchesIcon from "@/components/ui/icons/batches";
 import { STATUS_COLORS, STATUS_LABELS } from "@/components/batches/status-badge";
-import { BATCH_STATUSES, summarizeBatches } from "@/lib/mf-service";
+import { BATCH_STATUSES, summarizeBatches } from "@/lib/mf-ai-service";
 import { loadUserBatches } from "@/lib/batches/user-batches";
 
 /**

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { renameBatchAction } = vi.hoisted(() => ({ renameBatchAction: vi.fn() }));
 vi.mock("@/app/batches/actions", () => ({ renameBatchAction }));
 
-import { MAX_BATCH_NAME_LENGTH } from "@/lib/mf-service";
+import { MAX_BATCH_NAME_LENGTH } from "@/lib/mf-ai-service";
 import EditBatchDialog from "./edit-dialog";
 
 const BATCH = { id: "batch-1", name: "Spring run" };

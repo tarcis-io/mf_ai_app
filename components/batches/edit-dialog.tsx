@@ -11,7 +11,7 @@ import {
   SecondaryButton,
 } from "@/components/ui/dialog-parts";
 import { useDialogAction } from "@/components/ui/use-dialog-action";
-import { MAX_BATCH_NAME_LENGTH } from "@/lib/mf-service";
+import { MAX_BATCH_NAME_LENGTH } from "@/lib/mf-ai-service";
 
 /** The batch being edited — only the id (to target the endpoint) and current name. */
 export interface EditableBatch {

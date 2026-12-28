@@ -5,12 +5,12 @@ const { auth, fetchBatchArchive } = vi.hoisted(() => ({
   fetchBatchArchive: vi.fn(),
 }));
 vi.mock("@/auth", () => ({ auth }));
-vi.mock("@/lib/mf-service", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/mf-service")>();
+vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
   return { ...actual, fetchBatchArchive };
 });
 
-import { BatchNotFoundError } from "@/lib/mf-service";
+import { BatchNotFoundError } from "@/lib/mf-ai-service";
 import { GET } from "./route";
 
 const req = new Request("http://localhost/api/batches/b1/files/archive");

@@ -1,4 +1,4 @@
-import type { Batch, BatchFile } from "@/lib/mf-service";
+import type { Batch, BatchFile } from "@/lib/mf-ai-service";
 
 // Shared test data factories. Each returns a complete, valid object with sane
 // defaults that any test can override field-by-field. Defaults are DETERMINISTIC

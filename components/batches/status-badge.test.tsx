@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { StatusBadge, STATUS_COLORS, STATUS_LABELS } from "./status-badge";
-import { BATCH_STATUSES } from "@/lib/mf-service";
+import { BATCH_STATUSES } from "@/lib/mf-ai-service";
 import { hexToRgb } from "@/test/colors";
 
 /**

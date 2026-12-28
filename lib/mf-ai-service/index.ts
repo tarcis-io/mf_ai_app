@@ -6,7 +6,7 @@
  * from `listBatches` + `summarizeBatches`.
  *
  * This is the module's public face: a barrel over the split parts, so callers
- * keep importing from `@/lib/mf-service`. Internals stay in their own files —
+ * keep importing from `@/lib/mf-ai-service`. Internals stay in their own files —
  * `client` (the shared `mfFetch` scaffold), `auth-token` (the Cloud Run OIDC
  * token), `types`, `errors`, and the endpoint groups `batches` / `files` /
  * `version`.

@@ -13,7 +13,7 @@ vi.mock("@/components/batches/download-all-button", () => ({
 }));
 
 import BatchFilesCard from "./files-card";
-import { type BatchFile } from "@/lib/mf-service";
+import { type BatchFile } from "@/lib/mf-ai-service";
 
 function makeFile(overrides: Partial<BatchFile> = {}): BatchFile {
   return {

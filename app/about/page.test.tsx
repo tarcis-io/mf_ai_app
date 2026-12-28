@@ -32,12 +32,12 @@ vi.mock("next/image", async () => ({
 
 // The Service/Engine cards fetch mf_ai_service's /version via `getServiceInfo`.
 // Stub it so the test doesn't make a network call (its own behavior is covered
-// in `lib/mf-service.test.ts`). The resolved version rows stream from an async
+// in `lib/mf-ai-service.test.ts`). The resolved version rows stream from an async
 // Server Component inside a Suspense boundary, which RTL can't resolve in jsdom
 // (see the note at the bottom) — so these tests assert the static card content:
 // titles, names, links, and the version labels shown before values resolve.
 const { getServiceInfo } = vi.hoisted(() => ({ getServiceInfo: vi.fn() }));
-vi.mock("@/lib/mf-service", () => ({ getServiceInfo }));
+vi.mock("@/lib/mf-ai-service", () => ({ getServiceInfo }));
 
 import About, { ServiceCards } from "./page";
 

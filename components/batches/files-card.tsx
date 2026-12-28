@@ -2,7 +2,7 @@ import Card from "@/components/ui/card";
 import DownloadAllButton from "@/components/batches/download-all-button";
 import DownloadIcon from "@/components/ui/icons/download";
 import { formatBytes } from "@/lib/format/bytes";
-import { type BatchFile } from "@/lib/mf-service";
+import { type BatchFile } from "@/lib/mf-ai-service";
 
 /**
  * Result the detail page passes in: the batch's files, or an `error` flag when

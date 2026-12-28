@@ -54,7 +54,7 @@ const nextConfig: NextConfig = {
   images: { unoptimized: true },
   // No `serverActions.bodySizeLimit` override is needed: the five batch files no
   // longer post through a Server Action — the browser uploads them straight to
-  // signed Cloud Storage URLs (see `@/lib/mf-service` and DEPLOYMENT.md), so only
+  // signed Cloud Storage URLs (see `@/lib/mf-ai-service` and DEPLOYMENT.md), so only
   // the small JSON name/complete calls hit the server, well under Next's default.
   // Cache Components (`use cache`, Partial Prerendering); required for
   // `partialPrefetching`.
