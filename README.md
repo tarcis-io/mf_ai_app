@@ -1,5 +1,7 @@
 # mf_ai_app
 
+[![CI](https://github.com/tarcis-io/mf_ai_app/actions/workflows/ci.yml/badge.svg)](https://github.com/tarcis-io/mf_ai_app/actions/workflows/ci.yml)
+
 **MassFlow AI App** — metabolomics batch processing, made simple.
 
 `mf_ai_app` is the browser-facing layer. It talks over HTTP to
@@ -189,6 +191,21 @@ environment. Test files live next to the code they cover as `*.test.tsx`.
 > Run `pnpm install` on the machine (and OS) where you run the tests. Vitest
 > pulls a platform-native binary, so a `node_modules` installed on one OS (or
 > copied between machines) won't run the suite on another without reinstalling.
+
+### Continuous integration
+
+CI runs on [GitHub Actions](.github/workflows/ci.yml) for every pull request and
+every push to `main`, using the pinned toolchain (Node from `.nvmrc`, pnpm from
+`package.json`) and a frozen lockfile. In order, it runs:
+
+1. `pnpm lint`
+2. `pnpm typecheck`
+3. `pnpm test:coverage` — the full suite, with the coverage floors in `vitest.config.ts` enforced
+4. `pnpm build`
+
+Work on a feature branch is checked through its pull request. To make the checks
+mandatory before a merge, enable branch protection on `main` and mark the **CI**
+job as a required status check.
 
 ## Layout
 
