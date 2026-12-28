@@ -252,16 +252,16 @@ surfaced as `session.user.id`; see `auth.ts`), which `mf_ai_service` uses to sco
 every batch to its owner. In production each call additionally carries a
 Google-signed ID token so `mf_ai_service` can run privately (see
 [Security](#security)). The full batch surface is wired up: the home page's
-**Batches** card shows the total plus a per-status breakdown, and the
-**/batches** page lists the signed-in user's batches (filterable by name and
-status) and lets them create a batch, rename, and delete. `GET /batches` is
-cursor-paginated (`?limit=`, default 100 / max 500, and an opaque `?cursor=`,
-returning `{ batches, next_cursor }` newest first); the **/batches** list loads
-100 at a time, with a **Load more** button that follows `next_cursor` for the
-next 100. `mf_ai_service` has no counts endpoint, so the home card's totals are
-derived server-side by paging through the whole list (`listAllBatches`). The
-**About** page is a second consumer: it reads `GET /version` to display the
-running `mf_ai_service` and `mf_ai_engine` versions.
+**Batches** card shows the total, a per-status breakdown, and total storage used,
+and the **/batches** page lists the signed-in user's batches (filterable by name
+and status) and lets them create a batch, rename, and delete. The home card reads
+a single `GET /batches/summary` (per-user `total`, `by_status` counts, and
+`storage_bytes`, all computed by `mf_ai_service`). The list reads `GET /batches`,
+which is cursor-paginated (`?limit=`, default 100 / max 500, and an opaque
+`?cursor=`, returning `{ batches, next_cursor }` newest first); the **/batches**
+list loads 100 at a time, with a **Load more** button that follows `next_cursor`
+for the next 100. The **About** page is a second consumer: it reads
+`GET /version` to display the running `mf_ai_service` and `mf_ai_engine` versions.
 
 `MF_AI_SERVICE_URL` is required in production (the app fails fast without it) and
 optional locally — if it's unset, the batch views and the About version card

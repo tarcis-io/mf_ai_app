@@ -2,9 +2,10 @@
  * Server-side client for `mf_ai_service`, the FastAPI batch backend (see its README
  * for the full API contract). Server-only — it reads `MF_AI_SERVICE_URL` and sends
  * the per-user header, so importing it into a Client Component would leak both
- * to the browser. `mf_ai_service` has no counts endpoint, so callers derive totals
- * from `listAllBatches` + `summarizeBatches` (`GET /batches` is cursor-paginated;
- * `listBatches` fetches one page, `listAllBatches` follows the cursor to the end).
+ * to the browser. `mf_ai_service` exposes a per-user summary
+ * (`GET /batches/summary`, via `getBatchSummary`) for the counts + storage the
+ * home card shows, and a cursor-paginated list (`GET /batches`, via
+ * `listBatches` — one page at a time) for the `/batches` page.
  *
  * This is the module's public face: a barrel over the split parts, so callers
  * keep importing from `@/lib/mf-ai-service`. Internals stay in their own files —

@@ -45,9 +45,8 @@ export interface Batch {
 export const DEFAULT_BATCH_PAGE_SIZE = 100;
 
 /**
- * Largest `?limit=` mf_ai_service accepts for `GET /batches`. {@link listBatches}
- * clamps to this, and {@link listAllBatches} requests it to page through an
- * account in the fewest round-trips.
+ * Largest `?limit=` mf_ai_service accepts for `GET /batches`; {@link listBatches}
+ * clamps the requested page size to this.
  */
 export const MAX_BATCH_PAGE_SIZE = 500;
 
@@ -62,10 +61,17 @@ export interface BatchPage {
   nextCursor: string | null;
 }
 
-/** A total plus a per-status count covering every `BatchStatus`. */
+/**
+ * The per-user batch summary from `GET /batches/summary`: the total batch count,
+ * a per-status count covering every `BatchStatus` (`0` when none), and
+ * `storageBytes` — the live total size of all files stored across the user's
+ * batches. The camelCase shape is the app's; the wire fields are `by_status` and
+ * `storage_bytes` (see `getBatchSummary`).
+ */
 export interface BatchSummary {
   total: number;
   counts: Record<BatchStatus, number>;
+  storageBytes: number;
 }
 
 /**

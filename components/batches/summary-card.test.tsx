@@ -1,24 +1,24 @@
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { makeBatch } from "@/test/factories";
+import { type BatchSummary } from "@/lib/mf-ai-service";
 
-// The card reads the session via `auth()` and fetches via `@/lib/mf-ai-service`.
-// Both are stubbed here so the test drives the card's rendering directly,
-// without the Auth.js runtime or a real network call. (The client's own
-// behavior is covered in `lib/mf-ai-service.test.ts`.)
-const { auth, listAllBatches } = vi.hoisted(() => ({
+// The card reads the session via `auth()` and fetches the summary via
+// `@/lib/mf-ai-service`. Both are stubbed here so the test drives the card's
+// rendering directly, without the Auth.js runtime or a real network call. (The
+// client's own behavior is covered in `lib/mf-ai-service.test.ts`.)
+const { auth, getBatchSummary } = vi.hoisted(() => ({
   auth: vi.fn(),
-  listAllBatches: vi.fn(),
+  getBatchSummary: vi.fn(),
 }));
 
 vi.mock("@/auth", () => ({ auth }));
 
-// Keep the real `summarizeBatches` + `BATCH_STATUSES` (pure helpers worth
-// exercising through the card); only `listAllBatches` is stubbed.
+// Keep the real `BATCH_STATUSES` (the card iterates it); only the network call
+// `getBatchSummary` is stubbed.
 vi.mock("@/lib/mf-ai-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/mf-ai-service")>();
-  return { ...actual, listAllBatches };
+  return { ...actual, getBatchSummary };
 });
 
 // next/link's real click handler hands off to the App Router, which isn't wired
@@ -31,6 +31,16 @@ vi.mock("next/link", async () => ({
 import { STATUS_COLORS, STATUS_LABELS } from "./status-badge";
 import BatchesCard from "./summary-card";
 
+/** A BatchSummary with zeroed defaults; override any field per test. */
+function makeSummary(overrides: Partial<BatchSummary> = {}): BatchSummary {
+  return {
+    total: 0,
+    counts: { creating: 0, created: 0, processing: 0, processed: 0, error: 0 },
+    storageBytes: 0,
+    ...overrides,
+  };
+}
+
 /** Render the async Server Component by awaiting its resolved tree. */
 async function renderCard() {
   render(await BatchesCard());
@@ -38,7 +48,8 @@ async function renderCard() {
 
 beforeEach(() => {
   auth.mockResolvedValue({ user: { id: "user-123" } });
-  listAllBatches.mockReset();
+  getBatchSummary.mockReset();
+  getBatchSummary.mockResolvedValue(makeSummary());
 });
 
 afterEach(() => {
@@ -46,23 +57,22 @@ afterEach(() => {
 });
 
 describe("BatchesCard", () => {
-  it("passes the session user id through to listAllBatches (the X-User-Id)", async () => {
+  it("passes the session user id through to getBatchSummary (the X-User-Id)", async () => {
     auth.mockResolvedValue({ user: { id: "google-sub-xyz" } });
-    listAllBatches.mockResolvedValue([]);
+    getBatchSummary.mockResolvedValue(makeSummary());
 
     await renderCard();
 
-    expect(listAllBatches).toHaveBeenCalledWith("google-sub-xyz");
+    expect(getBatchSummary).toHaveBeenCalledWith("google-sub-xyz");
   });
 
   it("shows the total and a breakdown of all five statuses", async () => {
-    listAllBatches.mockResolvedValue([
-      makeBatch({ status: "created" }),
-      makeBatch({ status: "created" }),
-      makeBatch({ status: "processing" }),
-      makeBatch({ status: "processed" }),
-      makeBatch({ status: "error" }),
-    ]);
+    getBatchSummary.mockResolvedValue(
+      makeSummary({
+        total: 5,
+        counts: { creating: 0, created: 2, processing: 1, processed: 1, error: 1 },
+      }),
+    );
 
     await renderCard();
 
@@ -91,31 +101,43 @@ describe("BatchesCard", () => {
     expect(within(row("Creating")).getByText("0")).toBeInTheDocument();
   });
 
+  it("shows the total storage used, formatted", async () => {
+    getBatchSummary.mockResolvedValue(makeSummary({ total: 3, storageBytes: 2048 }));
+
+    await renderCard();
+
+    const card = screen.getByRole("region", { name: "Batches" });
+    // 2048 bytes → "2 KiB" via formatBytes.
+    expect(within(card).getByText("2 KiB stored")).toBeInTheDocument();
+  });
+
   it("uses the singular 'batch' when the total is exactly one", async () => {
-    listAllBatches.mockResolvedValue([makeBatch({ status: "created" })]);
+    getBatchSummary.mockResolvedValue(
+      makeSummary({ total: 1, counts: { creating: 0, created: 1, processing: 0, processed: 0, error: 0 } }),
+    );
 
     await renderCard();
 
     expect(screen.getByText("batch total")).toBeInTheDocument();
   });
 
-  it("shows an error state (not a throw) when batch loading fails", async () => {
+  it("shows an error state (not a throw) when the summary fails to load", async () => {
     // The card renders the shared error body for any failed load. The specific
     // failure branches (service throws, missing session) are covered once in
-    // `lib/user-batches.test.ts`; here we only assert the card's own rendering.
-    listAllBatches.mockRejectedValue(new Error("mf_ai_service GET /batches failed: 500"));
+    // `lib/batches/user-batches.test.ts`; here we only assert the card's own rendering.
+    getBatchSummary.mockRejectedValue(
+      new Error("mf_ai_service GET /batches/summary failed: 500"),
+    );
 
     await renderCard();
 
-    expect(
-      screen.getByText(/couldn't load batches/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/couldn't load batches/i)).toBeInTheDocument();
     // The title still renders — only the body degrades.
     expect(screen.getByRole("heading", { name: "Batches" })).toBeInTheDocument();
   });
 
   it("renders the batches icon in the card title", async () => {
-    listAllBatches.mockResolvedValue([]);
+    getBatchSummary.mockResolvedValue(makeSummary());
 
     await renderCard();
 
@@ -129,7 +151,9 @@ describe("BatchesCard", () => {
   });
 
   it("renders a colored indicator dot for every status", async () => {
-    listAllBatches.mockResolvedValue([makeBatch({ status: "created" })]);
+    getBatchSummary.mockResolvedValue(
+      makeSummary({ total: 1, counts: { creating: 0, created: 1, processing: 0, processed: 0, error: 0 } }),
+    );
 
     await renderCard();
 
@@ -149,7 +173,7 @@ describe("BatchesCard", () => {
   });
 
   it("links to the full batches page from the card", async () => {
-    listAllBatches.mockResolvedValue([]);
+    getBatchSummary.mockResolvedValue(makeSummary());
 
     await renderCard();
 
@@ -160,7 +184,7 @@ describe("BatchesCard", () => {
   it("keeps the batches link available even in the error state", async () => {
     // The link lives in the card shell (shared by both states), so a failed
     // load still offers a way through to the full page.
-    listAllBatches.mockRejectedValue(new Error("boom"));
+    getBatchSummary.mockRejectedValue(new Error("boom"));
 
     await renderCard();
 

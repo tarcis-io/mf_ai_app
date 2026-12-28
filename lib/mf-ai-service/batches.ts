@@ -1,6 +1,6 @@
 /**
- * The batch CRUD endpoints of mf_ai_service (`/batches…`), plus `summarizeBatches`
- * (the app derives totals here because mf_ai_service has no counts endpoint). Each
+ * The batch endpoints of mf_ai_service (`/batches…`): the list (`listBatches`),
+ * the per-user `getBatchSummary` (counts + storage), and single-batch CRUD. Each
  * call sends `X-User-Id` (the caller's Google `sub`), scoping the batch to its
  * owner; mf_ai_service returns `422` without it. The response shape-guards used only
  * here are kept private to this module.
@@ -30,8 +30,8 @@ import {
  * Narrow a parsed JSON value to a {@link Batch} by shape — an object with the
  * `id` and `status` the app reads — enough to tell a real `BatchResponse` from a
  * misconfigured proxy's HTML. `status` isn't constrained to a known
- * `BatchStatus` (the service owns that enum; `summarizeBatches` tolerates
- * unknowns), so this guards shape, not vocabulary.
+ * `BatchStatus` (the service owns that enum), so this guards shape, not
+ * vocabulary.
  */
 function isBatch(value: unknown): value is Batch {
   return (
@@ -128,7 +128,8 @@ function parseBatchPage(body: unknown): BatchPage {
  * Returns the page's batches plus `nextCursor` (`null` on the last page).
  * Cursor-based rather than offset-based, so deep paging stays cheap. Throws on a
  * non-2xx and on a body that isn't the `{ batches, next_cursor }` envelope (see
- * {@link parseBatchPage}). For the whole set in one call, see {@link listAllBatches}.
+ * {@link parseBatchPage}). For per-user counts + storage (without listing), see
+ * {@link getBatchSummary}.
  */
 export async function listBatches(
   userId: string,
@@ -155,37 +156,65 @@ export async function listBatches(
 }
 
 /**
- * Fetch EVERY batch owned by `userId` by following `GET /batches`' cursor to the
- * end, concatenating the pages (newest first). For callers that need the full
- * set rather than one page — the home summary derives its total and per-status
- * counts from this, since mf_ai_service has no counts endpoint. Requests
- * {@link MAX_BATCH_PAGE_SIZE} per page to minimize round-trips, and caps the page
- * count as a safety valve so a backend that never clears `next_cursor` can't
- * loop forever (it throws instead, surfacing as the card's error state).
+ * Narrow a parsed `GET /batches/summary` body to the shape the app reads: a
+ * numeric `total`, a `by_status` object, and a numeric `storage_bytes`. Guards
+ * shape so a misconfigured proxy's HTML or a partial payload fails diagnosably
+ * instead of rendering as `NaN`/empty counts.
  */
-export async function listAllBatches(userId: string): Promise<Batch[]> {
-  // 500/page × 10_000 pages is far beyond any real account; the cap only exists
-  // to turn a misbehaving (never-null) cursor into a bounded failure.
-  const MAX_PAGES = 10_000;
+function isBatchSummaryBody(
+  value: unknown,
+): value is { total: number; by_status: Record<string, unknown>; storage_bytes: number } {
+  if (typeof value !== "object" || value === null) return false;
+  const record = value as Record<string, unknown>;
+  return (
+    typeof record.total === "number" &&
+    typeof record.storage_bytes === "number" &&
+    typeof record.by_status === "object" &&
+    record.by_status !== null
+  );
+}
 
-  const all: Batch[] = [];
-  let cursor: string | null = null;
+/**
+ * Fetch the caller's batch summary via `GET {MF_AI_SERVICE_URL}/batches/summary`:
+ * the total batch count, a per-status count, and `storage_bytes` (the live total
+ * size of every file stored across the user's batches). mf_ai_service computes
+ * these, so the home card needs one small request instead of listing (and paging
+ * through) every batch just to count them.
+ *
+ * Maps the wire shape to the app's: `by_status` → `counts`, rebuilt over
+ * {@link BATCH_STATUSES} so every status is present (`0` when absent) and any
+ * unknown status the service might add is ignored (keeping the rendered rows
+ * stable); `storage_bytes` → `storageBytes`. `total` is taken as the service
+ * reports it (the authority). Throws on a non-2xx or an unexpected body.
+ */
+export async function getBatchSummary(userId: string): Promise<BatchSummary> {
+  const response = await mfFetch("/batches/summary", {
+    userId,
+    headers: ACCEPT_JSON,
+  });
 
-  for (let page = 0; page < MAX_PAGES; page++) {
-    const result: BatchPage = await listBatches(userId, {
-      limit: MAX_BATCH_PAGE_SIZE,
-      cursor,
-    });
-    all.push(...result.batches);
-    if (result.nextCursor === null) {
-      return all;
-    }
-    cursor = result.nextCursor;
+  if (!response.ok) {
+    throw new Error(
+      `mf_ai_service GET /batches/summary failed: ${response.status} ${response.statusText}`,
+    );
   }
 
-  throw new Error(
-    `mf_ai_service GET /batches did not terminate after ${MAX_PAGES} pages (next_cursor never cleared)`,
-  );
+  const body: unknown = await response.json();
+  if (!isBatchSummaryBody(body)) {
+    throw new Error(
+      "mf_ai_service GET /batches/summary returned an unexpected body (not a summary object)",
+    );
+  }
+
+  const byStatus = body.by_status;
+  const counts = Object.fromEntries(
+    BATCH_STATUSES.map((status) => {
+      const count = byStatus[status];
+      return [status, typeof count === "number" ? count : 0];
+    }),
+  ) as Record<BatchStatus, number>;
+
+  return { total: body.total, counts, storageBytes: body.storage_bytes };
 }
 
 /**
@@ -364,29 +393,4 @@ export async function deleteBatch(userId: string, id: string): Promise<void> {
       `mf_ai_service DELETE /batches/${id} failed: ${response.status} ${response.statusText}`,
     );
   }
-}
-
-/**
- * Reduce batches to a total and a per-status count. Every `BatchStatus` is a key
- * of `counts` (zero when none), so callers render stable rows with no missing-key
- * checks. A batch with an unknown status is ignored entirely — not bucketed nor
- * counted — so `total` always reconciles with the rows (the fix for a new state
- * is to add it to `BATCH_STATUSES`).
- */
-export function summarizeBatches(batches: Batch[]): BatchSummary {
-  const counts = Object.fromEntries(
-    BATCH_STATUSES.map((status) => [status, 0]),
-  ) as Record<BatchStatus, number>;
-
-  let total = 0;
-  for (const batch of batches) {
-    // `Object.hasOwn`, not `in`: `in` walks the prototype chain, so a status like
-    // "toString" would pass and corrupt `counts` with an inherited key.
-    if (Object.hasOwn(counts, batch.status)) {
-      counts[batch.status] += 1;
-      total += 1;
-    }
-  }
-
-  return { total, counts };
 }

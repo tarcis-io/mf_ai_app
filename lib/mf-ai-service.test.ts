@@ -27,14 +27,13 @@ import {
   DuplicateBatchNameError,
   fetchResultsWorkbook,
   getBatch,
+  getBatchSummary,
   getServiceInfo,
-  listAllBatches,
   listBatches,
   listBatchFiles,
   MAX_BATCH_PAGE_SIZE,
   renameBatch,
   RESULTS_FILENAME,
-  summarizeBatches,
   type Batch,
 } from "./mf-ai-service";
 import { makeBatch } from "@/test/factories";
@@ -319,7 +318,7 @@ describe("listBatches", () => {
   });
 });
 
-describe("listAllBatches", () => {
+describe("getBatchSummary", () => {
   beforeEach(() => {
     vi.stubEnv("MF_AI_SERVICE_URL", "https://mf-ai-service.massflow.ai");
   });
@@ -329,72 +328,124 @@ describe("listAllBatches", () => {
     vi.restoreAllMocks();
   });
 
-  it("returns a single page's batches when there's no next cursor", async () => {
-    const batches = [makeBatch(), makeBatch({ id: "b2" })];
+  // The documented wire shape of GET /batches/summary.
+  const WIRE_SUMMARY = {
+    total: 3,
+    by_status: { creating: 2, created: 0, processing: 0, processed: 1, error: 0 },
+    storage_bytes: 16,
+  };
+  const summaryResponse = (body: unknown = WIRE_SUMMARY) =>
+    new Response(JSON.stringify(body), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+
+  it("GETs {MF_AI_SERVICE_URL}/batches/summary with the X-User-Id header, uncached", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockResolvedValue(pageResponse(batches, null));
+      .mockResolvedValue(summaryResponse());
 
-    const result = await listAllBatches("user-123");
+    await getBatchSummary("google-sub-123");
 
-    expect(result).toHaveLength(2);
-    // One page, one request (no cursor to follow).
     expect(fetchMock).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://mf-ai-service.massflow.ai/batches/summary");
+    expect(new Headers(init?.headers).get("X-User-Id")).toBe("google-sub-123");
+    // Per-user, live data (storage summed live): must not be cached across requests.
+    expect(init?.cache).toBe("no-store");
   });
 
-  it("requests the max page size (fewest round-trips)", async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValue(pageResponse([makeBatch()], null));
+  it("maps the wire shape (by_status / storage_bytes) to counts / storageBytes", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(summaryResponse());
 
-    await listAllBatches("user-123");
+    const summary = await getBatchSummary("user-123");
 
+    expect(summary.total).toBe(3);
+    expect(summary.storageBytes).toBe(16);
+    expect(summary.counts).toEqual({
+      creating: 2,
+      created: 0,
+      processing: 0,
+      processed: 1,
+      error: 0,
+    });
+  });
+
+  it("fills missing statuses with 0 and ignores unknown ones (stable rows)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      summaryResponse({
+        total: 5,
+        by_status: { processed: 5, something_new: 9 },
+        storage_bytes: 0,
+      }),
+    );
+
+    const summary = await getBatchSummary("user-123");
+
+    // Every known status present (absent → 0); an unknown key is dropped so the
+    // rendered rows stay stable.
+    expect(summary.counts).toEqual({
+      creating: 0,
+      created: 0,
+      processing: 0,
+      processed: 5,
+      error: 0,
+    });
     expect(
-      new URL(fetchMock.mock.calls[0]![0] as string).searchParams.get("limit"),
-    ).toBe(String(MAX_BATCH_PAGE_SIZE));
-  });
-
-  it("follows next_cursor across pages and concatenates them (newest first preserved)", async () => {
-    const page1 = [makeBatch({ id: "a" }), makeBatch({ id: "b" })];
-    const page2 = [makeBatch({ id: "c" }), makeBatch({ id: "d" })];
-    const page3 = [makeBatch({ id: "e" })];
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(pageResponse(page1, "cursor-1"))
-      .mockResolvedValueOnce(pageResponse(page2, "cursor-2"))
-      .mockResolvedValueOnce(pageResponse(page3, null));
-
-    const result = await listAllBatches("user-123");
-
-    expect(result.map((b) => b.id)).toEqual(["a", "b", "c", "d", "e"]);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    // The first request omits ?cursor; each later one carries the prior page's.
-    expect(new URL(fetchMock.mock.calls[0]![0] as string).searchParams.has("cursor")).toBe(false);
-    expect(new URL(fetchMock.mock.calls[1]![0] as string).searchParams.get("cursor")).toBe("cursor-1");
-    expect(new URL(fetchMock.mock.calls[2]![0] as string).searchParams.get("cursor")).toBe("cursor-2");
-  });
-
-  it("passes the X-User-Id through on every page", async () => {
-    const fetchMock = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(pageResponse([makeBatch()], "cursor-1"))
-      .mockResolvedValueOnce(pageResponse([makeBatch({ id: "b2" })], null));
-
-    await listAllBatches("google-sub-xyz");
-
-    for (const call of fetchMock.mock.calls) {
-      expect(new Headers(call[1]?.headers).get("X-User-Id")).toBe("google-sub-xyz");
+      (summary.counts as Record<string, number>).something_new,
+    ).toBeUndefined();
+    for (const status of BATCH_STATUSES) {
+      expect(summary.counts[status]).toBeTypeOf("number");
     }
   });
 
-  it("propagates a page failure (so the caller degrades to an error state)", async () => {
-    vi.spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(pageResponse([makeBatch()], "cursor-1"))
-      .mockResolvedValueOnce(
-        new Response("boom", { status: 500, statusText: "Internal Server Error" }),
-      );
+  it("throws on a non-2xx response (so the caller can show an error state)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("nope", { status: 500, statusText: "Internal Server Error" }),
+    );
 
-    await expect(listAllBatches("user-123")).rejects.toThrow(/500/);
+    await expect(getBatchSummary("user-123")).rejects.toThrow(
+      /\/batches\/summary failed: 500/,
+    );
+  });
+
+  it("throws when the body isn't a summary object (shape guard)", async () => {
+    // Missing total/storage_bytes (e.g. an error envelope) must fail diagnosably
+    // rather than render as NaN/empty counts.
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      summaryResponse({ detail: "nope" }),
+    );
+
+    await expect(getBatchSummary("user-123")).rejects.toThrow(/unexpected body/);
+  });
+
+  it("throws when the body isn't valid JSON (e.g. an HTML error page)", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response("<!doctype html><title>502</title>", {
+        status: 200,
+        headers: { "Content-Type": "text/html" },
+      }),
+    );
+
+    await expect(getBatchSummary("user-123")).rejects.toThrow();
+  });
+
+  it("caps the request with an abort signal (so a hung backend doesn't stall)", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(summaryResponse());
+
+    await getBatchSummary("user-123");
+
+    expect(fetchMock.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("throws when MF_AI_SERVICE_URL is unset", async () => {
+    vi.stubEnv("MF_AI_SERVICE_URL", undefined as unknown as string);
+    const fetchMock = vi.spyOn(globalThis, "fetch");
+
+    await expect(getBatchSummary("user-123")).rejects.toThrow(/MF_AI_SERVICE_URL/);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
@@ -786,81 +837,6 @@ describe("fetchResultsWorkbook", () => {
       /MF_AI_SERVICE_URL/,
     );
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe("summarizeBatches", () => {
-  it("counts the total and every status, including zeros", () => {
-    const summary = summarizeBatches([
-      makeBatch({ status: "created" }),
-      makeBatch({ status: "created" }),
-      makeBatch({ status: "processing" }),
-      makeBatch({ status: "processed" }),
-      makeBatch({ status: "error" }),
-    ]);
-
-    expect(summary.total).toBe(5);
-    expect(summary.counts).toEqual({
-      creating: 0,
-      created: 2,
-      processing: 1,
-      processed: 1,
-      error: 1,
-    });
-  });
-
-  it("returns a zeroed breakdown for an empty list", () => {
-    const summary = summarizeBatches([]);
-
-    expect(summary.total).toBe(0);
-    for (const status of BATCH_STATUSES) {
-      expect(summary.counts[status]).toBe(0);
-    }
-  });
-
-  it("ignores an unexpected status value entirely (not bucketed, not in the total)", () => {
-    const summary = summarizeBatches([
-      makeBatch(),
-      makeBatch({ status: "bogus" as Batch["status"] }),
-    ]);
-
-    // The bad value isn't added to any known bucket...
-    const bucketed = Object.values(summary.counts).reduce((a, b) => a + b, 0);
-    expect(bucketed).toBe(1);
-    // ...and the total excludes it too, so total == sum of the rows (the
-    // headline number always reconciles with the per-status breakdown).
-    expect(summary.total).toBe(1);
-    expect(summary.total).toBe(bucketed);
-  });
-
-  it("ignores a status that collides with an Object.prototype key", () => {
-    // Regression guard: a membership test using `in` would walk the prototype
-    // chain, so these inherited keys would slip past the guard and corrupt
-    // `counts` (e.g. counts.toString becoming a mangled string). The own-
-    // property check must treat them exactly like any other unknown status.
-    const summary = summarizeBatches([
-      makeBatch({ status: "toString" as Batch["status"] }),
-      makeBatch({ status: "constructor" as Batch["status"] }),
-      makeBatch({ status: "hasOwnProperty" as Batch["status"] }),
-      makeBatch({ status: "created" }),
-    ]);
-
-    // Only the real status is bucketed; no prototype key leaked in.
-    expect(summary.counts).toEqual({
-      creating: 0,
-      created: 1,
-      processing: 0,
-      processed: 0,
-      error: 0,
-    });
-    // Every known bucket is still a number (not a mangled function string).
-    for (const status of BATCH_STATUSES) {
-      expect(typeof summary.counts[status]).toBe("number");
-    }
-    // Only the one real status counts toward the total; the three prototype-key
-    // collisions are ignored like any other unknown status, so total == 1 (and
-    // reconciles with the single bucketed row).
-    expect(summary.total).toBe(1);
   });
 });
 

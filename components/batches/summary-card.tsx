@@ -5,18 +5,20 @@ import Card from "@/components/ui/card";
 import BatchesCardError from "@/components/batches/summary-card-error";
 import BatchesIcon from "@/components/ui/icons/batches";
 import { STATUS_COLORS, STATUS_LABELS } from "@/components/batches/status-badge";
-import { BATCH_STATUSES, summarizeBatches } from "@/lib/mf-ai-service";
-import { loadUserBatches } from "@/lib/batches/user-batches";
+import { BATCH_STATUSES } from "@/lib/mf-ai-service";
+import { formatBytes } from "@/lib/format/bytes";
+import { loadUserBatchSummary } from "@/lib/batches/user-batches";
 
 /**
  * Home-page card summarising the user's batches: the total, a per-status
  * breakdown (all five states, including zeros), and a link to the full page.
  *
- * A Server Component fetching via `loadUserBatches`. `mf_ai_service` has no counts
- * endpoint, so totals are derived from the batch list. On failure it renders its
- * own error state (not throwing to `app/error.tsx`), so a backend hiccup degrades
- * just this card. Fetches per-user, uncached data, so the page wraps it in
- * `<Suspense>` for PPR.
+ * A Server Component fetching via `loadUserBatchSummary` — one
+ * `GET /batches/summary` for the counts and total storage used (mf_ai_service
+ * computes them, so there's no listing or paging here). On failure it renders
+ * its own error state (not throwing to `app/error.tsx`), so a backend hiccup
+ * degrades just this card. Fetches per-user, uncached data, so the page wraps it
+ * in `<Suspense>` for PPR.
  */
 export default async function BatchesCard() {
   return (
@@ -40,14 +42,14 @@ export default async function BatchesCard() {
   );
 }
 
-/** Fetch + render the body; session read, fetch, and error handling live in `loadUserBatches`. */
+/** Fetch + render the body; session read, fetch, and error handling live in `loadUserBatchSummary`. */
 async function BatchesContent() {
-  const result = await loadUserBatches("BatchesCard");
+  const result = await loadUserBatchSummary("BatchesCard");
   if ("error" in result) {
     return <BatchesCardError />;
   }
 
-  const summary = summarizeBatches(result.batches);
+  const { summary } = result;
 
   return (
     <>
@@ -59,6 +61,12 @@ async function BatchesContent() {
           {summary.total === 1 ? "batch" : "batches"} total
         </span>
       </div>
+
+      {/* Total size of all files stored across the user's batches (from the
+          summary endpoint's `storage_bytes`). */}
+      <p className="mt-1 text-sm text-foreground/50">
+        {formatBytes(summary.storageBytes)} stored
+      </p>
 
       <dl className="mt-5 flex flex-col gap-2">
         {BATCH_STATUSES.map((status) => (

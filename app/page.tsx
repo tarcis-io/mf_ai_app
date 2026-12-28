@@ -52,7 +52,7 @@ function GreetingFallback() {
 function BatchesCardFallback() {
   return (
     <div
-      className="h-56 w-full animate-pulse rounded-xl border border-foreground/[.08] bg-foreground/[.03]"
+      className="h-60 w-full animate-pulse rounded-xl border border-foreground/[.08] bg-foreground/[.03]"
       aria-hidden="true"
     />
   );

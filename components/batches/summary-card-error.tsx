@@ -1,8 +1,9 @@
 /**
- * The body shown when a batches card can't load its data (see `loadUserBatches`).
- * Shared by the home `BatchesCard` and the `/batches` `BatchesListCard` so the
- * wording can't drift: a quiet muted line inside the card shell (title + header
- * actions stay, so only the body degrades).
+ * The body shown when a batches card can't load its data (see
+ * `loadUserBatchSummary` / `loadUserBatchesPage`). Shared by the home
+ * `BatchesCard` and the `/batches` `BatchesListCard` so the wording can't drift:
+ * a quiet muted line inside the card shell (title + header actions stay, so only
+ * the body degrades).
  */
 export default function BatchesCardError() {
   return (
