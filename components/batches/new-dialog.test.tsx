@@ -288,9 +288,10 @@ describe("NewBatchDialog", () => {
 
       submitForm();
 
-      // The form is replaced by the progress phase (same dialog, no close).
+      // The form is replaced by the progress phase (same dialog, no close): its
+      // Name field is gone, the progress phase is shown.
       expect(screen.getByTestId("progress-phase")).toBeInTheDocument();
-      expect(document.querySelector("form")).toBeNull();
+      expect(screen.queryByLabelText("Name")).toBeNull();
       expect(dialogEl().hasAttribute("open")).toBe(true);
 
       // It receives the trimmed name and a complete BatchFiles map.
@@ -329,7 +330,8 @@ describe("NewBatchDialog", () => {
       submitForm();
 
       expect(progressSpy).not.toHaveBeenCalled();
-      expect(document.querySelector("form")).not.toBeNull();
+      // Still on the form phase: the Name field is present (no handoff).
+      expect(screen.queryByLabelText("Name")).not.toBeNull();
     });
 
     it("pins the dialog open during the upload phase (backdrop click is ignored)", () => {

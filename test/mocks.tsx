@@ -44,3 +44,32 @@ export function ImageMock({
   // eslint-disable-next-line @next/next/no-img-element
   return <img alt={alt} {...rest} />;
 }
+
+/**
+ * Stand-in for `@/components/shell/logged-in-template`: the real one is an async
+ * Server Component that reads the session (via AppShell → `@/auth`, whose import
+ * runs env validation). Tests of a page/`loading.tsx` that only care about the
+ * title + body can mock it with this minimal shell, which surfaces `title`,
+ * `showUserLabel`, and `children` as queryable test ids. LoggedInTemplate has
+ * its own tests. Wire it with the async-import form so hoisting is respected:
+ *
+ *   vi.mock("@/components/shell/logged-in-template", async () => ({
+ *     default: (await import("@/test/mocks")).LoggedInTemplateMock,
+ *   }));
+ */
+export function LoggedInTemplateMock({
+  title,
+  showUserLabel = true,
+  children,
+}: {
+  title: React.ReactNode;
+  showUserLabel?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <div data-testid="shell" data-user-label={String(showUserLabel)}>
+      <div data-testid="title">{title}</div>
+      <div data-testid="body">{children}</div>
+    </div>
+  );
+}

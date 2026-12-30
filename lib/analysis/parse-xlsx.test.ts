@@ -139,6 +139,74 @@ function sheet(rowsXml: string): string {
   return `<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rowsXml}</sheetData></worksheet>`;
 }
 
+/**
+ * Like {@link makeXlsx} but writes every entry STORED (method 0): the payload is
+ * the raw bytes, uncompressed. Exercises the reader's stored-entry branch
+ * (`method === 0 ? raw : inflateRawSync(...)`) — the other method a real `.xlsx`
+ * may use — which `makeXlsx` (always DEFLATE) can't reach.
+ */
+function makeStoredXlsx(parts: Record<string, string>): Uint8Array {
+  const enc = new TextEncoder();
+  const locals: Buffer[] = [];
+  const centrals: Buffer[] = [];
+  let offset = 0;
+
+  for (const [name, content] of Object.entries(parts)) {
+    const data = enc.encode(content);
+    const nameBytes = enc.encode(name);
+
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); // local file header signature
+    local.writeUInt16LE(20, 4); // version needed
+    local.writeUInt16LE(0, 8); // method: STORED
+    local.writeUInt32LE(0, 14); // crc-32 (ignored by the reader)
+    local.writeUInt32LE(data.length, 18); // compressed size == stored size
+    local.writeUInt32LE(data.length, 22); // uncompressed size
+    local.writeUInt16LE(nameBytes.length, 26);
+    locals.push(
+      Buffer.concat([local, Buffer.from(nameBytes), Buffer.from(data)]),
+    );
+
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); // central dir header signature
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(0, 10); // method: STORED
+    central.writeUInt32LE(0, 16); // crc-32
+    central.writeUInt32LE(data.length, 20); // compressed size
+    central.writeUInt32LE(data.length, 24); // uncompressed size
+    central.writeUInt16LE(nameBytes.length, 28);
+    central.writeUInt32LE(offset, 42); // local header offset
+    centrals.push(Buffer.concat([central, Buffer.from(nameBytes)]));
+
+    offset += locals[locals.length - 1]!.length;
+  }
+
+  const localPart = Buffer.concat(locals);
+  const centralPart = Buffer.concat(centrals);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0); // end-of-central-directory signature
+  eocd.writeUInt16LE(centrals.length, 8);
+  eocd.writeUInt16LE(centrals.length, 10);
+  eocd.writeUInt32LE(centralPart.length, 12);
+  eocd.writeUInt32LE(localPart.length, 16);
+
+  return new Uint8Array(Buffer.concat([localPart, centralPart, eocd]));
+}
+
+/**
+ * Append a ZIP archive comment after the end-of-central-directory record,
+ * setting its comment-length field — so the EOCD is no longer the final 22
+ * bytes. Exercises {@link findEndOfCentralDirectory}'s backward scan past a
+ * trailing comment (the reason it scans rather than reading a fixed offset).
+ */
+function withZipComment(bytes: Uint8Array, comment: string): Uint8Array {
+  const commentBytes = new TextEncoder().encode(comment);
+  const out = Buffer.from(bytes); // copy; the EOCD is its last 22 bytes
+  // The comment-length field is at EOCD offset 20 — i.e. the final 2 bytes.
+  out.writeUInt16LE(commentBytes.length, out.length - 2);
+  return new Uint8Array(Buffer.concat([out, Buffer.from(commentBytes)]));
+}
+
 describe("parseXlsx", () => {
   it("reads inline strings and numbers into header + rows", () => {
     // The shape openpyxl (and the mf engine) emits: t="inlineStr" with nested
@@ -378,6 +446,117 @@ describe("parseXlsx", () => {
       new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff, 0xff]),
     );
     expect(() => parseXlsx(corrupt)).toThrow();
+  });
+
+  it("reads a STORED (uncompressed) entry, not only DEFLATE", () => {
+    const xlsx = makeStoredXlsx(
+      workbookParts({
+        sheets: [{ name: "Annotations", path: "worksheets/sheet1.xml" }],
+        worksheets: {
+          "xl/worksheets/sheet1.xml": sheet(
+            `<row r="1"><c r="A1" t="inlineStr"><is><t>compound</t></is></c></row>` +
+              `<row r="2"><c r="A2" t="inlineStr"><is><t>Alanine</t></is></c></row>`,
+          ),
+        },
+      }),
+    );
+
+    expect(parseXlsx(xlsx)).toEqual({
+      header: ["compound"],
+      rows: [["Alanine"]],
+    });
+  });
+
+  it("decodes hex numeric entities (&#x..;), not only decimal", () => {
+    const xlsx = makeXlsx(
+      workbookParts({
+        sheets: [{ name: "Annotations", path: "worksheets/sheet1.xml" }],
+        worksheets: {
+          // U+03B1 α, U+03B2 β — including lowercase hex digits.
+          "xl/worksheets/sheet1.xml": sheet(
+            `<row r="1"><c r="A1" t="inlineStr"><is><t>&#x3B1;&#x3b2;</t></is></c></row>`,
+          ),
+        },
+      }),
+    );
+
+    expect(parseXlsx(xlsx)).toEqual({ header: ["αβ"], rows: [] });
+  });
+
+  it("leaves unknown and unparsable numeric entities verbatim", () => {
+    const xlsx = makeXlsx(
+      workbookParts({
+        sheets: [{ name: "Annotations", path: "worksheets/sheet1.xml" }],
+        worksheets: {
+          // `&bogus;` is an unknown name; `&#abc;` matches the numeric form but
+          // parses to NaN in base 10 — both are left as-is, not dropped.
+          "xl/worksheets/sheet1.xml": sheet(
+            `<row r="1"><c r="A1" t="inlineStr"><is><t>&bogus; &#abc;</t></is></c></row>`,
+          ),
+        },
+      }),
+    );
+
+    expect(parseXlsx(xlsx)).toEqual({
+      header: ["&bogus; &#abc;"],
+      rows: [],
+    });
+  });
+
+  it("reads a lowercase column reference (a1) the same as A1", () => {
+    const xlsx = makeXlsx(
+      workbookParts({
+        sheets: [{ name: "Annotations", path: "worksheets/sheet1.xml" }],
+        worksheets: {
+          "xl/worksheets/sheet1.xml": sheet(
+            `<row r="1"><c r="a1" t="inlineStr"><is><t>h0</t></is></c><c r="b1" t="inlineStr"><is><t>h1</t></is></c></row>` +
+              `<row r="2"><c r="a2" t="inlineStr"><is><t>v0</t></is></c><c r="b2" t="inlineStr"><is><t>v1</t></is></c></row>`,
+          ),
+        },
+      }),
+    );
+
+    expect(parseXlsx(xlsx)).toEqual({
+      header: ["h0", "h1"],
+      rows: [["v0", "v1"]],
+    });
+  });
+
+  it("places cells with no column ref sequentially", () => {
+    const xlsx = makeXlsx(
+      workbookParts({
+        sheets: [{ name: "Annotations", path: "worksheets/sheet1.xml" }],
+        worksheets: {
+          // No `r` attribute on any cell → each lands in the next column.
+          "xl/worksheets/sheet1.xml": sheet(
+            `<row r="1"><c t="inlineStr"><is><t>h0</t></is></c><c t="inlineStr"><is><t>h1</t></is></c></row>` +
+              `<row r="2"><c t="inlineStr"><is><t>v0</t></is></c><c t="inlineStr"><is><t>v1</t></is></c></row>`,
+          ),
+        },
+      }),
+    );
+
+    expect(parseXlsx(xlsx)).toEqual({
+      header: ["h0", "h1"],
+      rows: [["v0", "v1"]],
+    });
+  });
+
+  it("finds the end-of-central-directory past a trailing archive comment", () => {
+    const base = makeXlsx(
+      workbookParts({
+        sheets: [{ name: "Annotations", path: "worksheets/sheet1.xml" }],
+        worksheets: {
+          "xl/worksheets/sheet1.xml": sheet(
+            `<row r="1"><c r="A1" t="inlineStr"><is><t>compound</t></is></c></row>`,
+          ),
+        },
+      }),
+    );
+
+    expect(
+      parseXlsx(withZipComment(base, "created by a test writer")),
+    ).toEqual({ header: ["compound"], rows: [] });
   });
 });
 
