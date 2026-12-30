@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/tarcis-io/mf_ai_app/actions/workflows/ci.yml/badge.svg)](https://github.com/tarcis-io/mf_ai_app/actions/workflows/ci.yml)
 
-**MassFlow AI App** — metabolomics batch processing, made simple.
+The **MassFlow AI App** — metabolomics batch processing, made simple.
 
 `mf_ai_app` is the browser-facing layer. It talks over HTTP to
 [mf_ai_service](https://github.com/tarcis-io/mf_ai_service) (`mf_ai_service`), a thin
