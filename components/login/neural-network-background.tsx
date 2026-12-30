@@ -19,8 +19,11 @@ const LINK_DISTANCE = 160;
 const NODE_SPEED = 0.5;
 
 // Node/link hues come from the theme tokens (`--primary`, `--foreground`) so the
-// backdrop tracks the brand; only the opacities (which keep it faint) live here.
-// Fallbacks match the current token values if the properties can't be read.
+// backdrop tracks the brand and theme; only the opacities (which keep it faint)
+// live here. The fallbacks apply only if a token can't be read (it always can in
+// a browser, so this path is effectively dead): NODE is the brand orange, the
+// same in both themes; LINK is the light-mode `--foreground` only — dark mode's
+// is near-white, so a fallback there would be slightly off.
 const NODE_OPACITY = 0.35;
 const LINK_OPACITY = 0.08;
 const NODE_FALLBACK = "#f97316";

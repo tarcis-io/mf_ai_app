@@ -10,6 +10,11 @@ import Spinner from "@/components/ui/spinner";
  * three batch dialogs so they stay identical. Markup and styling only — no form
  * state, no data fetching. Paired with the shared `Dialog` shell, which provides
  * the modal element, header, and backdrop/Escape behaviour.
+ *
+ * Shared busy treatment: every button takes a `busy` prop; while it's set they
+ * show a leading {@link Spinner} and set `aria-busy` (the same in-flight look as
+ * the "Download all" button). The caller still swaps the label (e.g. "Saving…",
+ * "Deleting…") and typically keeps the button `disabled` for the duration.
  */
 
 /** The actions row pinned to a dialog's bottom: top border, right-aligned buttons. */
@@ -24,11 +29,8 @@ export function DialogFooter({ children }: { children: ReactNode }) {
 /**
  * The secondary/"Cancel" action: a bordered, low-emphasis button. Always
  * `type="button"` (never submits), and disabled while a request is in flight so
- * the dialog can't be dismissed out from under it. While `busy` it shows a
- * leading {@link Spinner} and sets `aria-busy` — the same in-flight treatment as
- * the primary/danger buttons and the "Download all" button (the caller still
- * swaps the label, e.g. "Cancelling…", and typically keeps it `disabled` for the
- * duration).
+ * the dialog can't be dismissed out from under it. (Shared `busy` treatment:
+ * see the module docstring.)
  */
 export function SecondaryButton({
   onClick,
@@ -58,10 +60,8 @@ export function SecondaryButton({
 /**
  * The primary (affirmative) action in the brand colour. Defaults to
  * `type="submit"` (the new/edit dialogs use it as the form submit); pass
- * `type="button"` to trigger an action imperatively. While `busy` it shows a
- * leading {@link Spinner} and sets `aria-busy` — the same in-flight treatment as
- * the "Download all" button (the caller still swaps the label, e.g. "Saving…",
- * and typically keeps it `disabled` for the duration).
+ * `type="button"` to trigger an action imperatively. (Shared `busy` treatment:
+ * see the module docstring.)
  */
 export function PrimaryButton({
   type = "submit",
@@ -92,10 +92,8 @@ export function PrimaryButton({
 
 /**
  * The destructive action (e.g. confirm delete) in the danger colour. Triggered
- * imperatively, so `type="button"` with an `onClick`. While `busy` it shows a
- * leading {@link Spinner} and sets `aria-busy` — the same in-flight treatment as
- * the "Download all" button (the caller still swaps the label, e.g. "Deleting…",
- * and typically keeps it `disabled` for the duration).
+ * imperatively, so `type="button"` with an `onClick`. (Shared `busy` treatment:
+ * see the module docstring.)
  */
 export function DangerButton({
   onClick,

@@ -234,12 +234,12 @@ export async function completeBatchAction(
  * Fetch the next page of the user's batches for the `/batches` list's "Load
  * more" button. `cursor` is the current page's `nextCursor` (the opaque token
  * from the previous {@link loadMoreBatchesAction} call, or the first page the
- * `BatchesListCard` rendered). Runs server-side so the `mf_ai_service` base URL
- * and `X-User-Id` stay off the browser, and so `createdLabel` is formatted on
- * the server (same as the first page) — no client date formatting, no hydration
- * drift. Returns {@link DEFAULT_BATCH_PAGE_SIZE} (100) rows at a time plus the
- * next cursor; on failure, a generic message the list shows without dropping the
- * rows already on screen. Does NOT revalidate — paging is a pure read.
+ * `BatchesListCard` rendered). Loads and projects by the same server-side path
+ * as the first page — {@link loadUserBatchesPage} then `toBatchListItems` — which
+ * is where the "stays off the browser" and server-formatted-date rationale lives.
+ * Returns {@link DEFAULT_BATCH_PAGE_SIZE} (100) rows at a time plus the next
+ * cursor; on failure, a generic message the list shows without dropping the rows
+ * already on screen. Does NOT revalidate — paging is a pure read.
  */
 export async function loadMoreBatchesAction(
   cursor: string,
