@@ -10,13 +10,13 @@ vi.mock("@/components/shell/logged-in-template", async () => ({
 import AboutLoading from "./loading";
 
 describe("About loading", () => {
-  it("mirrors the page: 'About' title and three card skeletons", () => {
+  it("mirrors the page: 'About' title and four card skeletons", () => {
     render(<AboutLoading />);
 
     expect(screen.getByTestId("title")).toHaveTextContent("About");
-    // Application + Service + Engine cards.
+    // Application + App + Service + Engine cards.
     expect(
       screen.getByTestId("body").querySelectorAll(".animate-pulse"),
-    ).toHaveLength(3);
+    ).toHaveLength(4);
   });
 });

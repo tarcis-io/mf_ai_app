@@ -1,14 +1,15 @@
-import { description, version } from "@/package.json";
+import { author, description, version } from "@/package.json";
 
 /**
  * Single source of truth for the app's own identity — name, version,
- * description, public URL, and the repository links — so these aren't repeated
- * across the layout metadata, the login page, and the About page.
+ * description, developer, public URL, and the repository links — so these aren't
+ * repeated across the layout metadata, the login page, and the About page.
  *
- * `version` and `description` are read from `package.json` (the authoritative
- * source for both), so bumping the package version updates everywhere at once.
- * The display name lives here because `package.json`'s `name` is the package id
- * (`mf_ai_app`), not the product name.
+ * `version`, `description`, and the `author` (developer name/email) are read from
+ * `package.json` (the authoritative source), so bumping the package version — or
+ * editing the author — updates everywhere at once. The display name lives here
+ * because `package.json`'s `name` is the package id (`mf_ai_app`), not the
+ * product name.
  *
  * Plain module constants (no runtime data), so this is safe to import from
  * Server or Client Components; importing the fields rather than the whole
@@ -27,8 +28,11 @@ export const APP_DESCRIPTION = description;
 /** The app's public URL. */
 export const APP_URL = "https://massflowai.com";
 
-/** The contact for "Developed by" (shared with the login page footer). */
-export const DEVELOPER_EMAIL = "t@rcis.io";
+/**
+ * The developer's `name` and `email`, from `package.json`'s `author` — the
+ * "Developed by" contact shown on the About App card and the login footer.
+ */
+export const DEVELOPER = author;
 
 /**
  * GitHub repository URLs for the three MassFlow AI components, keyed by name: this

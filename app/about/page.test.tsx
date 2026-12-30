@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { APP_VERSION } from "@/lib/app-info";
+import { APP_DESCRIPTION, APP_VERSION, DEVELOPER } from "@/lib/app-info";
 
 // About composes the shared LoggedInTemplate (an async Server Component that
 // reads the session). Stub it with a minimal shell that surfaces the `title`
@@ -32,17 +32,17 @@ vi.mock("next/image", async () => ({
 
 // The Service/Engine cards fetch mf_ai_service's /version via `getServiceInfo`.
 // Stub it so the test doesn't make a network call (its own behavior is covered
-// in `lib/mf-ai-service.test.ts`). The resolved version rows stream from an async
+// in `lib/mf-ai-service.test.ts`). The resolved values stream from an async
 // Server Component inside a Suspense boundary, which RTL can't resolve in jsdom
-// (see the note at the bottom) — so these tests assert the static card content:
-// titles, names, links, and the version labels shown before values resolve.
+// (see the note at the bottom) — so the <About> tests assert the static card
+// content (names, links, labels) plus the fallback the boundary shows.
 const { getServiceInfo } = vi.hoisted(() => ({ getServiceInfo: vi.fn() }));
 vi.mock("@/lib/mf-ai-service", () => ({ getServiceInfo }));
 
 import About, { ServiceCards } from "./page";
 
-/** The three cards, each a labelled landmark region keyed by its title. */
-function card(name: "Application" | "Service" | "Engine") {
+/** The four cards, each a labelled landmark region keyed by its title. */
+function card(name: "Application" | "App" | "Service" | "Engine") {
   return screen.getByRole("region", { name });
 }
 
@@ -63,6 +63,7 @@ beforeEach(() => {
     description: "svc",
     version: "9.9.9",
     engine_version: "8.8.8",
+    author: { name: "Svc Author", email: "svc@example.com" },
   });
 });
 
@@ -89,10 +90,10 @@ describe("About page", () => {
     ).toBeInTheDocument();
   });
 
-  it("renders three labelled cards: Application, Service, Engine", () => {
+  it("renders four labelled cards: Application, App, Service, Engine", () => {
     render(<About />);
 
-    for (const name of ["Application", "Service", "Engine"] as const) {
+    for (const name of ["Application", "App", "Service", "Engine"] as const) {
       // Each card is a <section aria-labelledby> → a region with its title as
       // the accessible name, with the title as a level-2 heading.
       expect(card(name)).toBeInTheDocument();
@@ -105,15 +106,15 @@ describe("About page", () => {
   it("gives each card a decorative icon beside its title", () => {
     render(<About />);
 
-    // Application uses the brand logo (an <img> with empty alt); the two
-    // component cards use decorative inline svgs. All are hidden from AT.
+    // Application uses the brand logo (an <img> with empty alt); the three
+    // component cards use the same decorative inline svg. All are hidden from AT.
     const appIcon = within(card("Application"))
       .getByRole("heading", { level: 2 })
       .querySelector("img, svg");
     expect(appIcon).not.toBeNull();
     expect(appIcon).toHaveAttribute("aria-hidden", "true");
 
-    for (const name of ["Service", "Engine"] as const) {
+    for (const name of ["App", "Service", "Engine"] as const) {
       const icon = within(card(name))
         .getByRole("heading", { level: 2 })
         .querySelector("svg");
@@ -123,41 +124,53 @@ describe("About page", () => {
   });
 
   describe("Application card", () => {
-    it("shows the app name and version", () => {
+    it("shows only the name and website", () => {
       render(<About />);
 
       const app = card("Application");
       expect(value(app, "Name")).toHaveTextContent("MassFlow AI");
-      // The app's own version comes from package.json via app-info (not the
-      // service); assert against the imported constant so the test tracks it.
-      expect(value(app, "Version")).toHaveTextContent(`v${APP_VERSION}`);
-    });
-
-    it("shows a clickable developer contact and website", () => {
-      render(<About />);
-
-      const app = card("Application");
-      expect(
-        within(app).getByRole("link", { name: "t@rcis.io" }),
-      ).toHaveAttribute("href", "mailto:t@rcis.io");
       expect(
         within(app).getByRole("link", { name: "massflowai.com" }),
       ).toHaveAttribute("href", "https://massflowai.com");
-    });
 
-    it("links to the mf_ai_app repository", () => {
+      // The package details moved to the "App" card — Application is just
+      // identity now, so these rows are gone.
+      expect(within(app).queryByText("Version")).toBeNull();
+      expect(within(app).queryByText("Developed by")).toBeNull();
+      expect(within(app).queryByText("Repository")).toBeNull();
+    });
+  });
+
+  describe("App card", () => {
+    it("shows the package details from package.json, plus the repository", () => {
       render(<About />);
 
+      const app = card("App");
+      expect(value(app, "Name")).toHaveTextContent("MassFlow AI App");
+      // Version + description come from package.json (via app-info); assert
+      // against the imported constants so the test tracks them.
+      expect(value(app, "Version")).toHaveTextContent(`v${APP_VERSION}`);
+      expect(value(app, "Description")).toHaveTextContent(APP_DESCRIPTION);
       expect(
-        within(card("Application")).getByRole("link", {
-          name: "tarcis-io/mf_ai_app",
-        }),
+        within(app).getByRole("link", { name: "tarcis-io/mf_ai_app" }),
       ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_ai_app");
+    });
+
+    it("shows the developer as 'name - email' with the email linked (from package.json author)", () => {
+      render(<About />);
+
+      const app = card("App");
+      expect(value(app, "Developed by")).toHaveTextContent(
+        `${DEVELOPER.name} - ${DEVELOPER.email}`,
+      );
+      expect(
+        within(app).getByRole("link", { name: DEVELOPER.email }),
+      ).toHaveAttribute("href", `mailto:${DEVELOPER.email}`);
     });
   });
 
   describe("Service card", () => {
-    it("shows the mf_ai_service name and a clickable repository", () => {
+    it("shows the mf_ai_service name, a clickable repository, and the field labels", () => {
       render(<About />);
 
       const service = card("Service");
@@ -165,13 +178,18 @@ describe("About page", () => {
       expect(
         within(service).getByRole("link", { name: "tarcis-io/mf_ai_service" }),
       ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_ai_service");
-      // Version label is present; the value streams in behind Suspense.
+      // Version/description values stream in behind Suspense; the labels are
+      // present in the fallback, and Developed by is a known gap.
       expect(within(service).getByText("Version")).toBeInTheDocument();
+      expect(within(service).getByText("Description")).toBeInTheDocument();
+      // Version/developer/description all stream from /version; their labels are
+      // present in the fallback, and the values resolve in the ServiceCards tests.
+      expect(within(service).getByText("Developed by")).toBeInTheDocument();
     });
   });
 
   describe("Engine card", () => {
-    it("shows the mf_ai_engine name and a clickable repository", () => {
+    it("shows the mf_ai_engine name, a clickable repository, and the field labels", () => {
       render(<About />);
 
       const engine = card("Engine");
@@ -180,52 +198,69 @@ describe("About page", () => {
         within(engine).getByRole("link", { name: "tarcis-io/mf_ai_engine" }),
       ).toHaveAttribute("href", "https://github.com/tarcis-io/mf_ai_engine");
       expect(within(engine).getByText("Version")).toBeInTheDocument();
+      expect(within(engine).getByText("Developed by")).toBeInTheDocument();
     });
   });
-
 });
 
-// The version *values* resolve from an async Server Component
+// The /version values resolve from an async Server Component
 // (`await getServiceInfo()`) inside a Suspense boundary, which RTL can't flush
 // through <About> in jsdom. So render ServiceCards directly (awaited) to assert
-// the resolved versions and the "unavailable" fallback when the fetch fails.
+// the resolved values and the "unknown" fallback when the fetch fails or a field
+// is absent.
 describe("ServiceCards", () => {
-  it("renders the service and engine versions from getServiceInfo", async () => {
+  it("renders the service/engine values from getServiceInfo", async () => {
     getServiceInfo.mockResolvedValue({
       name: "mf_ai_service",
       description: "svc",
       version: "9.9.9",
       engine_version: "8.8.8",
+      author: { name: "Svc Author", email: "svc@example.com" },
     });
 
     render(await ServiceCards());
 
     expect(value(card("Service"), "Version")).toHaveTextContent("v9.9.9");
+    expect(value(card("Service"), "Description")).toHaveTextContent("svc");
     expect(value(card("Engine"), "Version")).toHaveTextContent("v8.8.8");
-    expect(screen.queryByText("unavailable")).toBeNull();
+    // /version carries no engine description, so that row is a known gap.
+    expect(value(card("Engine"), "Description")).toHaveTextContent("unknown");
+    // Developer (name + email) comes from /version's author, with the email
+    // linked; both cards share the service's author.
+    expect(value(card("Service"), "Developed by")).toHaveTextContent(
+      "Svc Author - svc@example.com",
+    );
+    expect(
+      within(card("Service")).getByRole("link", { name: "svc@example.com" }),
+    ).toHaveAttribute("href", "mailto:svc@example.com");
+    expect(value(card("Engine"), "Developed by")).toHaveTextContent(
+      "Svc Author - svc@example.com",
+    );
   });
 
-  it("shows 'unavailable' for both versions when getServiceInfo fails", async () => {
-    // A backend hiccup must degrade only these two version values, not throw.
+  it("shows 'unknown' for the /version values when getServiceInfo fails", async () => {
+    // A backend hiccup must degrade only the /version-sourced values, not throw.
     getServiceInfo.mockRejectedValue(new Error("mf_ai_service down"));
     // The component logs the failure server-side; silence it in the test.
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
 
     render(await ServiceCards());
 
-    expect(value(card("Service"), "Version")).toHaveTextContent("unavailable");
-    expect(value(card("Engine"), "Version")).toHaveTextContent("unavailable");
-    // The cards themselves still render (names + repos), so only the version
-    // degrades — the page doesn't fail.
+    expect(value(card("Service"), "Version")).toHaveTextContent("unknown");
+    expect(value(card("Service"), "Description")).toHaveTextContent("unknown");
+    expect(value(card("Service"), "Developed by")).toHaveTextContent("unknown");
+    expect(value(card("Engine"), "Version")).toHaveTextContent("unknown");
+    // The cards themselves still render (names + repos), so only the /version
+    // values degrade — the page doesn't fail.
     expect(value(card("Service"), "Name")).toHaveTextContent("mf_ai_service");
     expect(errorSpy).toHaveBeenCalled();
   });
 
-  it("re-throws Next's hanging-promise rejection instead of showing 'unavailable'", async () => {
+  it("re-throws Next's hanging-promise rejection instead of showing 'unknown'", async () => {
     // Under PPR, Next rejects a still-in-flight fetch() with an internal
     // control-flow error when the prerender completes (digest
     // `HANGING_PROMISE_REJECTION`). That must propagate so the framework can
-    // finish prerendering — not be swallowed into the "unavailable" fallback
+    // finish prerendering — not be swallowed into the "unknown" fallback
     // (which also leaves the rejection unhandled, logged as an error in prod).
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const hangingPromise = Object.assign(

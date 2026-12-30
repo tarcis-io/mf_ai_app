@@ -4,7 +4,7 @@ import { signInAction, signInDevAction } from "@/app/actions";
 import { LINK_SURFACE } from "@/components/ui/button-styles";
 import NeuralNetworkBackground from "@/components/login/neural-network-background";
 import { isDevLoginEnabled } from "@/env";
-import { APP_NAME, DEVELOPER_EMAIL } from "@/lib/app-info";
+import { APP_NAME, DEVELOPER } from "@/lib/app-info";
 
 // Resolved once when the module is evaluated (build/prerender time), so the
 // copyright line stays current without pulling runtime data into this
@@ -63,10 +63,10 @@ export default function Login() {
         <p>
           Developed by{" "}
           <a
-            href={`mailto:${DEVELOPER_EMAIL}`}
+            href={`mailto:${DEVELOPER.email}`}
             className={`font-medium text-foreground/60 ${LINK_SURFACE}`}
           >
-            {DEVELOPER_EMAIL}
+            {DEVELOPER.email}
           </a>
         </p>
       </footer>

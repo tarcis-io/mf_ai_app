@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { description as pkgDescription, version as pkgVersion } from "@/package.json";
+import {
+  author as pkgAuthor,
+  description as pkgDescription,
+  version as pkgVersion,
+} from "@/package.json";
 import {
   APP_DESCRIPTION,
   APP_NAME,
   APP_URL,
   APP_VERSION,
-  DEVELOPER_EMAIL,
+  DEVELOPER,
   REPOSITORY_URLS,
 } from "./app-info";
 
@@ -14,8 +18,8 @@ import {
  * `app-info` is the single source of truth for the app's own identity, consumed
  * by the layout metadata, the login page, and the About page. There's no
  * branching here, so these assertions pin the two contracts that matter:
- *   1. `version`/`description` are sourced from `package.json` (so a version
- *      bump propagates everywhere) rather than hardcoded, and
+ *   1. `version`/`description`/`author` are sourced from `package.json` (so a
+ *      version bump or author edit propagates everywhere) rather than hardcoded, and
  *   2. the repo map carries exactly the three MassFlow AI components the About
  *      page renders a link for.
  */
@@ -32,9 +36,13 @@ describe("app-info", () => {
     expect(APP_DESCRIPTION).toBe(pkgDescription);
   });
 
-  it("exposes the public URL and developer contact", () => {
+  it("exposes the public URL and the developer (from package.json author)", () => {
     expect(APP_URL).toBe("https://massflowai.com");
-    expect(DEVELOPER_EMAIL).toBe("t@rcis.io");
+    // The developer comes from package.json's `author`, so editing it there
+    // updates the About card / login footer without a second edit here.
+    expect(DEVELOPER).toEqual(pkgAuthor);
+    expect(DEVELOPER.name).toBe("Tarcisio Oliveira");
+    expect(DEVELOPER.email).toBe("t@rcis.io");
   });
 
   it("maps exactly the three MassFlow AI component repositories to GitHub URLs", () => {

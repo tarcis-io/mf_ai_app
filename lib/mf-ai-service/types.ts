@@ -205,12 +205,14 @@ export interface AbundanceConfig {
 
 /**
  * Service identity from `GET /version`: mf_ai_service's own name/description/
- * version plus the `mf_ai_engine` version it runs. Shown on the About page; only
- * the fields the app uses are typed.
+ * version/author plus the `mf_ai_engine` version it runs. Shown on the About
+ * page; only the fields the app uses are typed. `author` (name + email) is the
+ * developer contact the About page shows on the Service and Engine cards.
  */
 export interface ServiceInfo {
   name: string;
   description: string;
   version: string;
   engine_version: string;
+  author: { name: string; email: string };
 }
