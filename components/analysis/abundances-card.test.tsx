@@ -120,6 +120,27 @@ describe("AbundancesCard", () => {
     );
   });
 
+  it("links each tab to the panel (aria-controls) and labels the panel by the active tab", () => {
+    render(<AbundancesCard result={TWO_FIELDS} />);
+
+    const panel = screen.getByRole("tabpanel");
+    const tabs = screen.getAllByRole("tab");
+
+    // Every tab controls the one panel below.
+    for (const tab of tabs) {
+      expect(tab).toHaveAttribute("aria-controls", panel.id);
+    }
+    // The panel is labelled by the active (first) tab initially...
+    expect(panel).toHaveAttribute("aria-labelledby", tabs[0]!.id);
+
+    // ...and re-labelled by whichever tab becomes active.
+    fireEvent.click(screen.getByRole("tab", { name: "Genus" }));
+    expect(screen.getByRole("tabpanel")).toHaveAttribute(
+      "aria-labelledby",
+      screen.getByRole("tab", { name: "Genus" }).id,
+    );
+  });
+
   it("moves between tabs with the arrow keys (roving tabindex)", () => {
     render(<AbundancesCard result={TWO_FIELDS} />);
 

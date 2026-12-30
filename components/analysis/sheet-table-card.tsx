@@ -34,6 +34,14 @@ interface SheetTableCardProps {
    * Abundances card's per-field tab strip.
    */
   toolbar?: ReactNode;
+  /**
+   * When the body is a tab strip's panel (the Abundances tabs), the id to put on
+   * the body region and the id of the tab that labels it. Applied across every
+   * state (table, empty, error) so the `role="tabpanel"` the active tab controls
+   * is always present. Omitted by the Annotations card (no tabs).
+   */
+  panelId?: string;
+  panelLabelledBy?: string;
 }
 
 /**
@@ -60,6 +68,8 @@ export default function SheetTableCard({
   emptyText,
   noRowsText,
   toolbar,
+  panelId,
+  panelLabelledBy,
 }: SheetTableCardProps) {
   const failed = "error" in result;
   const header = failed ? [] : result.header;
@@ -67,12 +77,21 @@ export default function SheetTableCard({
   const hasTable = header.length > 0;
 
   if (failed || !hasTable) {
+    const body = (
+      <p className="text-sm text-foreground/50">
+        {failed ? errorText : emptyText}
+      </p>
+    );
     return (
       <Card id={id} title={title} icon={icon}>
         {toolbar}
-        <p className="text-sm text-foreground/50">
-          {failed ? errorText : emptyText}
-        </p>
+        {panelId ? (
+          <div role="tabpanel" id={panelId} aria-labelledby={panelLabelledBy}>
+            {body}
+          </div>
+        ) : (
+          body
+        )}
       </Card>
     );
   }
@@ -86,6 +105,8 @@ export default function SheetTableCard({
       rows={rows}
       noRowsText={noRowsText}
       toolbar={toolbar}
+      panelId={panelId}
+      panelLabelledBy={panelLabelledBy}
     />
   );
 }

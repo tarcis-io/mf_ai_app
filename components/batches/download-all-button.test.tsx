@@ -88,7 +88,11 @@ describe("DownloadAllButton", () => {
 
     // The whole point: three clicks, one request (not three downloads).
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(HREF);
+    // Called with the href and an abort signal (so the request can be cancelled).
+    expect(fetchMock).toHaveBeenCalledWith(
+      HREF,
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
 
     resolve(archiveResponse());
     await screen.findByRole("button", { name: "Download all" });
@@ -107,7 +111,7 @@ describe("DownloadAllButton", () => {
     await vi.waitFor(() => expect(revokeObjectURL).toHaveBeenCalled());
   });
 
-  it("re-enables and logs without saving when the request fails", async () => {
+  it("re-enables, logs, and shows an inline error without saving when the request fails", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.spyOn(globalThis, "fetch").mockResolvedValue(
       new Response("boom", { status: 502 }),
@@ -120,5 +124,37 @@ describe("DownloadAllButton", () => {
     expect(screen.getByRole("button", { name: "Download all" })).toBeEnabled();
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(errorSpy).toHaveBeenCalled();
+    // The failure is surfaced to the user, not just the console (role="alert").
+    expect(screen.getByRole("alert")).toHaveTextContent(/couldn't download/i);
+  });
+
+  it("cancels an in-flight download without logging or showing an error", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    // A fetch that stays pending until its signal aborts, then rejects like a
+    // real aborted fetch (so the component's catch runs).
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      (_input, init) =>
+        new Promise((_resolve, reject) => {
+          const signal = (init as RequestInit | undefined)?.signal;
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError")),
+          );
+        }),
+    );
+    render(<DownloadAllButton href={HREF} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Download all" }));
+
+    // A Cancel action appears while the build is in flight.
+    const cancel = await screen.findByRole("button", { name: "Cancel" });
+    fireEvent.click(cancel);
+
+    // Settles back to idle: no download saved, no console noise, no error banner.
+    await screen.findByRole("button", { name: "Download all" });
+    expect(screen.getByRole("button", { name: "Download all" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

@@ -216,6 +216,19 @@ describe("StatusFilterSelect", () => {
     }
   });
 
+  it("opens from the collapsed trigger via ArrowUp, landing on the last option", () => {
+    render(<Harness />);
+
+    fireEvent.keyDown(trigger(), { key: "ArrowUp" });
+
+    expect(trigger()).toHaveAttribute("aria-expanded", "true");
+    // ArrowUp conventionally lands on the last option, not the first/selected.
+    const listbox = screen.getByRole("listbox");
+    expect(listbox.getAttribute("aria-activedescendant")).toBe(
+      screen.getByRole("option", { name: "Error" }).id,
+    );
+  });
+
   it("closes on Escape and returns focus to the trigger", () => {
     render(<Harness />);
     open();

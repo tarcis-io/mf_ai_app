@@ -4,6 +4,7 @@
  */
 
 import { mfFetch, ACCEPT_JSON } from "./client";
+import { assertOk, isRecord } from "./guards";
 import { type ServiceInfo } from "./types";
 
 /**
@@ -15,25 +16,24 @@ export async function getServiceInfo(): Promise<ServiceInfo> {
   // per-user.
   const response = await mfFetch("/version", { headers: ACCEPT_JSON });
 
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service GET /version failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, "mf_ai_service GET /version");
 
   // Guard the shape so a 2xx that isn't the expected object (proxy HTML, or an
   // older service) doesn't surface wrong strings on the About card.
   const body: unknown = await response.json();
   if (
-    typeof body !== "object" ||
-    body === null ||
-    typeof (body as Record<string, unknown>).version !== "string" ||
-    typeof (body as Record<string, unknown>).engine_version !== "string"
+    !isRecord(body) ||
+    typeof body.version !== "string" ||
+    typeof body.engine_version !== "string"
   ) {
     throw new Error(
       "mf_ai_service GET /version returned an unexpected body (missing version/engine_version)",
     );
   }
 
-  return body as ServiceInfo;
+  // `isRecord` narrowed `body` to `Record<string, unknown>`; the guard above
+  // confirmed the two fields the About card reads are strings. Cast via
+  // `unknown` (the index signature doesn't directly overlap `ServiceInfo`);
+  // `name`/`description` are trusted from the 2xx body, as before.
+  return body as unknown as ServiceInfo;
 }

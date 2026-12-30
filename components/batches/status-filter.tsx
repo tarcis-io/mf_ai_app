@@ -74,11 +74,14 @@ export default function StatusFilterSelect({
     if (focusButton) buttonRef.current?.focus();
   }, []);
 
-  // Open with the current selection highlighted.
-  const openList = useCallback(() => {
-    setActiveIndex(selectedIndex < 0 ? 0 : selectedIndex);
-    setOpen(true);
-  }, [selectedIndex]);
+  // Open with a given option active, or the current selection by default.
+  const openList = useCallback(
+    (activeOption?: number) => {
+      setActiveIndex(activeOption ?? (selectedIndex < 0 ? 0 : selectedIndex));
+      setOpen(true);
+    },
+    [selectedIndex],
+  );
 
   const commit = useCallback(
     (i: number) => {
@@ -120,6 +123,10 @@ export default function StatusFilterSelect({
     if (e.key === "ArrowDown" || e.key === "Enter" || e.key === " ") {
       e.preventDefault();
       openList();
+    } else if (e.key === "ArrowUp") {
+      // APG listbox pattern: ArrowUp also opens, landing on the last option.
+      e.preventDefault();
+      openList(OPTIONS.length - 1);
     }
   };
 

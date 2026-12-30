@@ -16,6 +16,13 @@ export function formatBytes(bytes: number): string {
     unit += 1;
   }
   // One decimal below 10 (e.g. 1.4 MiB), whole numbers above (e.g. 20 KiB).
-  const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
+  let rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
+  // Rounding can land on a full 1024 within a unit (e.g. 1048575 B → 1023.99
+  // KiB → rounds to 1024); carry into the next unit so it reads "1 MiB", not
+  // "1024 KiB". Impossible at the top unit — there's no larger one to carry to.
+  if (rounded >= 1024 && unit < units.length - 1) {
+    rounded = 1;
+    unit += 1;
+  }
   return `${rounded} ${units[unit]}`;
 }

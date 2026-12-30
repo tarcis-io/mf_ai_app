@@ -7,6 +7,7 @@
  */
 
 import { mfFetch, ACCEPT_JSON } from "./client";
+import { assertOk, isRecord } from "./guards";
 import {
   BatchIncompleteError,
   BatchNotFoundError,
@@ -35,10 +36,9 @@ import {
  */
 function isBatch(value: unknown): value is Batch {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as Record<string, unknown>).id === "string" &&
-    typeof (value as Record<string, unknown>).status === "string"
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.status === "string"
   );
 }
 
@@ -81,14 +81,14 @@ function clampPageSize(limit: number | undefined): number {
  * cause is obvious in logs even though the array is now nested under `batches`.
  */
 function parseBatchPage(body: unknown): BatchPage {
-  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+  if (!isRecord(body)) {
     throw new Error(
       `mf_ai_service GET /batches returned a non-object body (got ${
         Array.isArray(body) ? "array" : typeof body
       })`,
     );
   }
-  const record = body as Record<string, unknown>;
+  const record = body;
 
   const batches = record.batches;
   if (!Array.isArray(batches)) {
@@ -146,11 +146,7 @@ export async function listBatches(
     headers: ACCEPT_JSON,
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service GET /batches failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, "mf_ai_service GET /batches");
 
   return parseBatchPage(await response.json());
 }
@@ -164,13 +160,12 @@ export async function listBatches(
 function isBatchSummaryBody(
   value: unknown,
 ): value is { total: number; by_status: Record<string, unknown>; storage_bytes: number } {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
   return (
-    typeof record.total === "number" &&
-    typeof record.storage_bytes === "number" &&
-    typeof record.by_status === "object" &&
-    record.by_status !== null
+    isRecord(value) &&
+    typeof value.total === "number" &&
+    typeof value.storage_bytes === "number" &&
+    typeof value.by_status === "object" &&
+    value.by_status !== null
   );
 }
 
@@ -193,11 +188,7 @@ export async function getBatchSummary(userId: string): Promise<BatchSummary> {
     headers: ACCEPT_JSON,
   });
 
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service GET /batches/summary failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, "mf_ai_service GET /batches/summary");
 
   const body: unknown = await response.json();
   if (!isBatchSummaryBody(body)) {
@@ -232,11 +223,7 @@ export async function getBatch(userId: string, id: string): Promise<Batch> {
   if (response.status === 404) {
     throw new BatchNotFoundError(id);
   }
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service GET /batches/${id} failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, `mf_ai_service GET /batches/${id}`);
 
   return parseBatchResponse(response, `mf_ai_service GET /batches/${id}`);
 }
@@ -251,14 +238,12 @@ export async function getBatch(userId: string, id: string): Promise<Batch> {
 function isBatchCreation(
   value: unknown,
 ): value is { batch: Batch; upload_urls: Record<BatchFilename, string> } {
-  if (typeof value !== "object" || value === null) return false;
-  const record = value as Record<string, unknown>;
-  if (!isBatch(record.batch)) return false;
-  const urls = record.upload_urls;
-  if (typeof urls !== "object" || urls === null) return false;
-  const urlMap = urls as Record<string, unknown>;
+  if (!isRecord(value)) return false;
+  if (!isBatch(value.batch)) return false;
+  const urls = value.upload_urls;
+  if (!isRecord(urls)) return false;
   return BATCH_FILE_FIELDS.every(
-    ({ filename }) => typeof urlMap[filename] === "string",
+    ({ filename }) => typeof urls[filename] === "string",
   );
 }
 
@@ -295,12 +280,7 @@ export async function createBatch(
   if (response.status === 409) {
     throw new DuplicateBatchNameError(name);
   }
-
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service POST /batches failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, "mf_ai_service POST /batches");
 
   const body: unknown = await response.json();
   if (!isBatchCreation(body)) {
@@ -331,11 +311,7 @@ export async function completeBatch(userId: string, id: string): Promise<Batch> 
   if (response.status === 409) {
     throw new BatchIncompleteError(id);
   }
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service POST /batches/${id}/complete failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, `mf_ai_service POST /batches/${id}/complete`);
 
   return parseBatchResponse(response, `mf_ai_service POST /batches/${id}/complete`);
 }
@@ -364,11 +340,7 @@ export async function renameBatch(
   if (response.status === 404) {
     throw new BatchNotFoundError(id);
   }
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service PATCH /batches/${id} failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, `mf_ai_service PATCH /batches/${id}`);
 
   return parseBatchResponse(response, `mf_ai_service PATCH /batches/${id}`);
 }
@@ -388,9 +360,5 @@ export async function deleteBatch(userId: string, id: string): Promise<void> {
   if (response.status === 404) {
     throw new BatchNotFoundError(id);
   }
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service DELETE /batches/${id} failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, `mf_ai_service DELETE /batches/${id}`);
 }

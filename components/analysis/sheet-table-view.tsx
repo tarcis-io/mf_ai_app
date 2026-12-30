@@ -64,6 +64,15 @@ interface SheetTableViewProps {
    * card, which has no toolbar.
    */
   toolbar?: ReactNode;
+  /**
+   * When the card body is the panel of a tab strip (the Abundances per-field
+   * tabs), the id to put on the table region and the id of the tab that labels
+   * it — so the region becomes a `role="tabpanel"` the active tab points at via
+   * `aria-controls`. Omitted by the Annotations card (no tabs), leaving the
+   * table region unwrapped and the DOM unchanged.
+   */
+  panelId?: string;
+  panelLabelledBy?: string;
 }
 
 /**
@@ -86,6 +95,8 @@ export default function SheetTableView({
   rows,
   noRowsText,
   toolbar,
+  panelId,
+  panelLabelledBy,
 }: SheetTableViewProps) {
   // The groupings whose columns this sheet actually has.
   const available = useMemo(
@@ -135,6 +146,20 @@ export default function SheetTableView({
       on ? [...prev.filter((x) => x !== id), id] : prev.filter((x) => x !== id),
     );
 
+  const sheetTable = (
+    <SheetTable
+      key={dataVersion}
+      header={header}
+      rows={display.rows}
+      conflicts={display.conflicts}
+      totalRows={rows.length}
+      noRowsText={noRowsText}
+      belowTable={(filteredRows) => (
+        <AnnotationClassCharts header={header} rows={filteredRows} />
+      )}
+    />
+  );
+
   return (
     <Card
       id={id}
@@ -149,17 +174,16 @@ export default function SheetTableView({
       }
     >
       {toolbar}
-      <SheetTable
-        key={dataVersion}
-        header={header}
-        rows={display.rows}
-        conflicts={display.conflicts}
-        totalRows={rows.length}
-        noRowsText={noRowsText}
-        belowTable={(filteredRows) => (
-          <AnnotationClassCharts header={header} rows={filteredRows} />
-        )}
-      />
+      {/* The table region. When driven by a tab strip (`panelId` set), wrap it
+          as the `role="tabpanel"` the active tab controls; otherwise render it
+          bare (Annotations — unchanged DOM). */}
+      {panelId ? (
+        <div role="tabpanel" id={panelId} aria-labelledby={panelLabelledBy}>
+          {sheetTable}
+        </div>
+      ) : (
+        sheetTable
+      )}
 
       {hasCardFilters ? (
         <Dialog

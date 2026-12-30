@@ -27,5 +27,9 @@ export interface ReportConfig {
  */
 export async function generateReport(config: ReportConfig): Promise<void> {
   // TODO: build and download the real report; for now just surface the config.
-  console.log("Generate report", config);
+  // Guarded to non-production so the placeholder never logs in a deploy — the
+  // dialog is wired end-to-end, only the export itself is pending.
+  if (process.env.NODE_ENV !== "production") {
+    console.log("Generate report", config);
+  }
 }

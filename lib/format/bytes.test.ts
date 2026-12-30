@@ -21,6 +21,13 @@ describe("formatBytes", () => {
     expect(formatBytes(1024 ** 5)).toBe("1024 TiB");
   });
 
+  it("carries a value that rounds up to a full unit into the next unit", () => {
+    // 1 byte under 1 MiB is 1023.99… KiB, which rounds to 1024 — shown as the
+    // tidier "1 MiB", not "1024 KiB". Same one step up for GiB.
+    expect(formatBytes(1024 ** 2 - 1)).toBe("1 MiB");
+    expect(formatBytes(1024 ** 3 - 1)).toBe("1 GiB");
+  });
+
   it("uses one decimal below 10 and whole numbers at/above 10", () => {
     // The rounding boundary the card relies on for a tidy, aligned column.
     expect(formatBytes(1.4 * 1024 ** 2)).toBe("1.4 MiB");

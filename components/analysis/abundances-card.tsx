@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import SheetTableCard from "@/components/analysis/sheet-table-card";
 import { type ParsedSheet } from "@/lib/analysis/parse-xlsx";
@@ -50,6 +50,7 @@ export default function AbundancesCard({
 /** The tabbed body (owns the active-tab state). */
 function AbundancesTabsCard({ tabs }: { tabs: AbundanceTab[] }) {
   const [activeField, setActiveField] = useState(tabs[0]?.field ?? "");
+  const baseId = useId();
   // Fall back to the first tab if the remembered field is somehow absent.
   const activeTab = tabs.find((t) => t.field === activeField) ?? tabs[0];
 
@@ -59,14 +60,24 @@ function AbundancesTabsCard({ tabs }: { tabs: AbundanceTab[] }) {
     return <AbundancesSheetCard result={{ header: [], rows: [] }} />;
   }
 
+  // Tie the tabs to the single panel below: every tab's `aria-controls` points
+  // at it, and the active tab labels it (its content swaps as tabs change).
+  const tabId = (index: number) => `${baseId}-tab-${index}`;
+  const panelId = `${baseId}-panel`;
+  const activeIndex = tabs.findIndex((t) => t.field === activeTab.field);
+
   return (
     <AbundancesSheetCard
       result={activeTab.sheet}
+      panelId={panelId}
+      panelLabelledBy={tabId(activeIndex)}
       toolbar={
         <AbundanceTabs
           fields={tabs.map((t) => t.field)}
           active={activeTab.field}
           onSelect={setActiveField}
+          tabId={tabId}
+          panelId={panelId}
         />
       }
     />
@@ -77,9 +88,13 @@ function AbundancesTabsCard({ tabs }: { tabs: AbundanceTab[] }) {
 function AbundancesSheetCard({
   result,
   toolbar,
+  panelId,
+  panelLabelledBy,
 }: {
   result: ParsedSheet | { error: true };
   toolbar?: React.ReactNode;
+  panelId?: string;
+  panelLabelledBy?: string;
 }) {
   return (
     <SheetTableCard
@@ -91,6 +106,8 @@ function AbundancesSheetCard({
       emptyText={EMPTY_TEXT}
       noRowsText={NO_ROWS_TEXT}
       toolbar={toolbar}
+      panelId={panelId}
+      panelLabelledBy={panelLabelledBy}
     />
   );
 }
@@ -104,10 +121,16 @@ function AbundanceTabs({
   fields,
   active,
   onSelect,
+  tabId,
+  panelId,
 }: {
   fields: string[];
   active: string;
   onSelect: (field: string) => void;
+  /** Stable id for the tab at `index` (so the panel can point back at it). */
+  tabId: (index: number) => string;
+  /** Id of the panel every tab controls (`aria-controls`). */
+  panelId: string;
 }) {
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -156,6 +179,8 @@ function AbundanceTabs({
             }}
             type="button"
             role="tab"
+            id={tabId(index)}
+            aria-controls={panelId}
             aria-selected={selected}
             // Roving tabindex: only the active tab is in the tab order; the
             // arrow keys reach the rest.

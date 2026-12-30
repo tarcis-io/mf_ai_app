@@ -7,16 +7,16 @@
  */
 
 import { mfFetch, ACCEPT_JSON } from "./client";
+import { assertOk, isRecord } from "./guards";
 import { BatchNotFoundError } from "./errors";
 import { RESULTS_FILENAME, type BatchFile } from "./types";
 
 /** Narrow a parsed JSON value to a {@link BatchFile} by shape (`filename` + numeric `size`). */
 function isBatchFile(value: unknown): value is BatchFile {
   return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as Record<string, unknown>).filename === "string" &&
-    typeof (value as Record<string, unknown>).size === "number"
+    isRecord(value) &&
+    typeof value.filename === "string" &&
+    typeof value.size === "number"
   );
 }
 
@@ -38,11 +38,7 @@ export async function listBatchFiles(
   if (response.status === 404) {
     throw new BatchNotFoundError(id);
   }
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service GET /batches/${id}/files failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(response, `mf_ai_service GET /batches/${id}/files`);
 
   const body: unknown = await response.json();
   if (!Array.isArray(body) || !body.every(isBatchFile)) {
@@ -126,11 +122,10 @@ export async function fetchResultsWorkbook(
   if (response.status === 404) {
     throw new BatchNotFoundError(id);
   }
-  if (!response.ok) {
-    throw new Error(
-      `mf_ai_service GET /batches/${id}/files/${RESULTS_FILENAME} failed: ${response.status} ${response.statusText}`,
-    );
-  }
+  assertOk(
+    response,
+    `mf_ai_service GET /batches/${id}/files/${RESULTS_FILENAME}`,
+  );
 
   return new Uint8Array(await response.arrayBuffer());
 }
